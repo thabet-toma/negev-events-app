@@ -613,9 +613,7 @@ body {
 
 .app-download-btn:hover { background: var(--success); color: var(--on-sky); }
 
-.app-download-size { font-size: 0.68rem; font-weight: 600; opacity: 0.8; padding-inline-start: 2px; }
-
-.app-download-btn[hidden], .app-download-size[hidden] { display: none; }
+.app-download-btn[hidden] { display: none; }
 
 /* كبسولة البث المباشر — عائمة فوق الزاوية العليا (جهة البداية في RTL) للبطاقة
    الإعلانية الكبيرة، أو رقاقة أولى في صفّ الرقاقات عند غياب الستوريات. */

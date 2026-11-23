@@ -79,6 +79,9 @@ const config = {
     minVersion: process.env.APP_MIN_VERSION || null,
     // مسار نسبي (/downloads/...) يُحوَّل إلى مطلق، أو رابط خارجي كما هو.
     apkUrl: process.env.APP_APK_URL || null,
+    // رابط التطبيق على سوق بلاي — الوجهة الافتراضية لأزرار تنزيل التطبيق في
+    // الموقع وصفحات المشاركة.
+    playStoreUrl: process.env.APP_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=com.negev.negev_events&hl=en',
     releaseNotes: process.env.APP_RELEASE_NOTES || ''
   },
 

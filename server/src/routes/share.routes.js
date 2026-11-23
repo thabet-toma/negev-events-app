@@ -266,6 +266,14 @@ ${items.join('\n')}
 }
 
 /**
+ * الوجهة الفعلية لأزرار تنزيل التطبيق في صفحات المشاركة: رابط سوق بلاي أولاً،
+ * ثم ملف APK إن غاب، وأخيراً رابط الموقع كي لا يخرج رابطٌ فارغ أبداً.
+ */
+function appDownloadTarget() {
+  return config.app.playStoreUrl || absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
+}
+
+/**
  * Two by default, and the event page adds a third for the picture
  * (`imageUrl`), while the 404 page gets the two and the 429 page none — no
  * platform sniffing, no `<script>` to do it with anyway. The primary is unchanged (the existing download route,
@@ -282,7 +290,7 @@ ${items.join('\n')}
  */
 function actionButtons({ downloadUrl, siteRootUrl, imageUrl = null }) {
   return `<div class="actions">
-<a class="cta" href="${escapeHtml(downloadUrl)}">حمّل التطبيق</a>
+<a class="cta" href="${escapeHtml(downloadUrl)}">تنزيل من سوق بلاي</a>
 <a class="cta-secondary" href="${escapeHtml(siteRootUrl)}">افتح في المتصفّح</a>
 ${imageUrl ? `<a class="cta-image" href="${escapeHtml(imageUrl)}" download>نزّل الصورة</a>` : ''}
 </div>`;
@@ -972,7 +980,7 @@ function renderVideoPage({ video, album, providerLabel, imageUrl }) {
 
 function renderNotFoundPage() {
   const palette = PALETTES.festive;
-  const downloadUrl = absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
+  const downloadUrl = appDownloadTarget();
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -1193,7 +1201,7 @@ eventRouter.get('/:id/i/:token', asyncHandler(async (req, res) => {
  */
 function renderGuestRsvpLimitedPage({ backHref, backLabel }) {
   const palette = PALETTES.festive;
-  const downloadUrl = absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
+  const downloadUrl = appDownloadTarget();
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -1211,7 +1219,7 @@ function renderGuestRsvpLimitedPage({ backHref, backLabel }) {
 <p>لم يُحفظ جوابك هذه المرة. انتظر قليلاً ثم أعِد الإرسال، أو أرسل جوابك من التطبيق.</p>
 <div class="actions" style="margin-top:18px">
 <a class="cta" href="${escapeHtml(backHref)}">${escapeHtml(backLabel)}</a>
-<a class="cta-secondary" href="${escapeHtml(downloadUrl)}">حمّل التطبيق</a>
+<a class="cta-secondary" href="${escapeHtml(downloadUrl)}">تنزيل من سوق بلاي</a>
 </div>
 </div>
 </main>
@@ -1483,9 +1491,7 @@ eventRouter.get('/:id/download', asyncHandler(async (req, res) => {
     contentTown: event ? event.town : null
   });
 
-  const apkUrl = absoluteMediaUrl(config.app.apkUrl);
-  const downloadTarget = apkUrl || config.publicUrl;
-  res.redirect(302, downloadTarget);
+  res.redirect(302, appDownloadTarget());
 }));
 
 // ---------------------------------------------------------------------------
@@ -1843,8 +1849,7 @@ liveRouter.get('/go', asyncHandler(async (req, res) => {
 liveRouter.get('/download', asyncHandler(async (req, res) => {
   await analytics.recordSafely({ eventName: 'app_download_clicked', platform: 'web', contentTown: null });
 
-  const apkUrl = absoluteMediaUrl(config.app.apkUrl);
-  res.redirect(302, apkUrl || config.publicUrl);
+  res.redirect(302, appDownloadTarget());
 }));
 
 /**
@@ -1961,7 +1966,7 @@ ${imageUrl ? `<div class="frame">
 <p class="lead">${escapeHtml(description)}</p>
 <div class="actions">
 <a class="cta" href="${escapeHtml(`${pageUrl}/go`)}">شاهد الحلقة</a>
-<a class="cta-secondary" href="${escapeHtml(`${config.publicUrl}/live/download`)}">حمّل التطبيق</a>
+<a class="cta-secondary" href="${escapeHtml(`${config.publicUrl}/live/download`)}">تنزيل من سوق بلاي</a>
 <a class="cta-whatsapp" href="${escapeHtml(whatsappUrl)}">مشاركة واتساب</a>
 <a class="cta-secondary" href="${escapeHtml(`${config.publicUrl}/live`)}">البث المباشر وكل الحلقات</a>
 </div>

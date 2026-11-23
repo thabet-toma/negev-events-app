@@ -23,6 +23,7 @@ router.get('/app/version', asyncHandler(async (req, res) => {
     min_version: config.app.minVersion,
     // يُقبل مسار نسبي (/downloads/app.apk) فيُحوَّل إلى مطلق كبقية الوسائط.
     apk_url: absoluteMediaUrl(config.app.apkUrl),
+    play_store_url: config.app.playStoreUrl,
     release_notes: config.app.releaseNotes
   });
 }));

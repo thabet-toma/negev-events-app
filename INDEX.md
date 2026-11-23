@@ -12,8 +12,8 @@
 
 | الوحدة | الملفات | الأسطر |
 |---|---|---|
-| `server/src` | 85 | 30307 |
-| `web` | 8 | 24226 |
+| `server/src` | 85 | 30315 |
+| `web` | 8 | 24199 |
 | `mobile/lib` | 75 | 39886 |
 
 ### توزيع `server/src`
@@ -21,14 +21,14 @@
 | المجلد/الملف | الملفات | الأسطر |
 |---|---|---|
 | `app.js` | 1 | 136 |
-| `config/` | 1 | 156 |
+| `config/` | 1 | 159 |
 | `constants.js` | 1 | 399 |
 | `db/` | 4 | 3179 |
 | `jobs/` | 1 | 351 |
 | `middleware/` | 6 | 844 |
 | `privacyNotice.js` | 1 | 125 |
 | `realtime/` | 2 | 85 |
-| `routes/` | 26 | 7282 |
+| `routes/` | 26 | 7287 |
 | `services/` | 30 | 16869 |
 | `utils/` | 12 | 881 |
 
@@ -38,11 +38,11 @@
 |---|---|
 | `admin.js` | 8622 |
 | `api.js` | 137 |
-| `app.js` | 14580 |
+| `app.js` | 14550 |
 | `config.js` | 32 |
 | `occasionForm.js` | 361 |
 | `serve.js` | 149 |
-| `sw.js` | 253 |
+| `sw.js` | 256 |
 | `theme-boot.js` | 92 |
 
 `web/` كله HTML وCSS بلا خطوة بناء؛ `web/serve.js` خادم الملفات الثابتة المحلي وحده.
@@ -82,7 +82,7 @@
 
 | METHOD | path | guards | file:line |
 |---|---|---|---|
-| GET | `/a/:id` | — | `server/src/routes/share.routes.js:2066` |
+| GET | `/a/:id` | — | `server/src/routes/share.routes.js:2071` |
 | DELETE | `/api/account` | `authenticate` | `server/src/routes/auth.routes.js:209` |
 | GET | `/api/admin/admins` | `requireAdmin`, `requireSuperAdmin` | `server/src/routes/admin.routes.js:380` |
 | PUT | `/api/admin/admins/:id/towns` | `requireAdmin`, `requireSuperAdmin` | `server/src/routes/admin.routes.js:384` |
@@ -308,26 +308,26 @@
 | GET | `/api/stories/entry-card` | — | `server/src/routes/stories.routes.js:64` |
 | GET | `/api/towns` | — | `server/src/routes/events.routes.js:167` |
 | GET | `/api/videos/:id` | — | `server/src/routes/albums.routes.js:97` |
-| GET | `/e/:id` | — | `server/src/routes/share.routes.js:1041` |
-| GET | `/e/:id/card.jpg` | — | `server/src/routes/share.routes.js:1380` |
-| GET | `/e/:id/download` | — | `server/src/routes/share.routes.js:1472` |
-| GET | `/e/:id/download.png` | — | `server/src/routes/share.routes.js:1436` |
-| GET | `/e/:id/i/:token` | — | `server/src/routes/share.routes.js:1154` |
-| POST | `/e/:id/rsvp` | — | `server/src/routes/share.routes.js:1317` |
-| GET | `/e/assets/:file` | — | `server/src/routes/share.routes.js:1010` |
-| GET | `/live` | — | `server/src/routes/share.routes.js:1721` |
-| GET | `/live/card.jpg` | — | `server/src/routes/share.routes.js:1785` |
-| GET | `/live/download` | — | `server/src/routes/share.routes.js:1843` |
-| GET | `/live/e/:id` | — | `server/src/routes/share.routes.js:1976` |
-| GET | `/live/e/:id/card.jpg` | — | `server/src/routes/share.routes.js:2003` |
-| GET | `/live/e/:id/embed` | — | `server/src/routes/share.routes.js:2037` |
-| GET | `/live/e/:id/go` | — | `server/src/routes/share.routes.js:2028` |
-| GET | `/live/embed` | — | `server/src/routes/share.routes.js:1866` |
-| GET | `/live/go` | — | `server/src/routes/share.routes.js:1824` |
-| GET | `/p/:id` | — | `server/src/routes/share.routes.js:2042` |
-| GET | `/person/:id` | — | `server/src/routes/share.routes.js:2097` |
-| GET | `/v/:id` | — | `server/src/routes/share.routes.js:2159` |
-| GET | `/v/:id/card.jpg` | — | `server/src/routes/share.routes.js:2186` |
+| GET | `/e/:id` | — | `server/src/routes/share.routes.js:1049` |
+| GET | `/e/:id/card.jpg` | — | `server/src/routes/share.routes.js:1388` |
+| GET | `/e/:id/download` | — | `server/src/routes/share.routes.js:1480` |
+| GET | `/e/:id/download.png` | — | `server/src/routes/share.routes.js:1444` |
+| GET | `/e/:id/i/:token` | — | `server/src/routes/share.routes.js:1162` |
+| POST | `/e/:id/rsvp` | — | `server/src/routes/share.routes.js:1325` |
+| GET | `/e/assets/:file` | — | `server/src/routes/share.routes.js:1018` |
+| GET | `/live` | — | `server/src/routes/share.routes.js:1727` |
+| GET | `/live/card.jpg` | — | `server/src/routes/share.routes.js:1791` |
+| GET | `/live/download` | — | `server/src/routes/share.routes.js:1849` |
+| GET | `/live/e/:id` | — | `server/src/routes/share.routes.js:1981` |
+| GET | `/live/e/:id/card.jpg` | — | `server/src/routes/share.routes.js:2008` |
+| GET | `/live/e/:id/embed` | — | `server/src/routes/share.routes.js:2042` |
+| GET | `/live/e/:id/go` | — | `server/src/routes/share.routes.js:2033` |
+| GET | `/live/embed` | — | `server/src/routes/share.routes.js:1871` |
+| GET | `/live/go` | — | `server/src/routes/share.routes.js:1830` |
+| GET | `/p/:id` | — | `server/src/routes/share.routes.js:2047` |
+| GET | `/person/:id` | — | `server/src/routes/share.routes.js:2102` |
+| GET | `/v/:id` | — | `server/src/routes/share.routes.js:2164` |
+| GET | `/v/:id/card.jpg` | — | `server/src/routes/share.routes.js:2191` |
 
 ## ٤. جدول قاعدة البيانات ← الخدمة — 56 جدولاً
 

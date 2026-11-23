@@ -508,45 +508,23 @@ function isMediaUploadErrorMessage(message) {
   return message.includes('حجم الملف') || message.includes('نوع الملف غير مدعوم') || message.includes('خطأ في رفع الملف');
 }
 
-// 0. Android app download entry
+// 0. Android app download entry (Google Play)
 //
-// كل الحقائق تأتي من ‎GET /api/app/version‎ — الرابط والإصدار — والحجم من
-// ترويسة الملف نفسه. لا شيء مثبَّت هنا، فإصدار نسخة جديدة يبقى تغيير متغيّر
-// بيئة على الخادم دون لمس الواجهة.
-async function initAppDownload() {
+// يوجّه الزائر مباشرة إلى صفحة التطبيق على سوق بلاي — ومخفي على iOS لأن
+// التطبيق للأندرويد وحده (وللآيفون إرشاد التثبيت في `initInstallHint`).
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.negev.negev_events&hl=en';
+
+function initAppDownload() {
   const btn = document.getElementById('appDownloadBtn');
   if (!btn) return;
 
-  // ملف APK لا يعمل على iOS إطلاقاً. عرضه لمستخدم آيفون وعدٌ كاذب، فنخفيه.
-  // على سطح المكتب نُبقيه: الزائر قد ينزّله لينقله إلى هاتفه، ووسم «أندرويد»
-  // في النص يمنع اللبس.
-  if (/iPad|iPhone|iPod/.test(navigator.userAgent)) return;
+  // التطبيق على سوق بلاي لأجهزة أندرويد وحدها؛ عرضه لمستخدم آيفون وعدٌ كاذب،
+  // فنخفيه هناك ونُبقيه على أندرويد وسطح المكتب.
+  if (isIOSDevice()) return;
 
-  try {
-    const res = await apiFetch('/api/app/version');
-    if (!res.ok) return;
-
-    const data = await res.json();
-    // الإعلان معطَّل (متغيرات فارغة) → لا يظهر شيء. لا زر بلا وجهة.
-    if (!data.success || !data.apk_url) return;
-
-    btn.href = data.apk_url;
-    btn.title = data.latest_version
-      ? `تطبيق مناسبات منطقتك — الإصدار ${data.latest_version}`
-      : 'تطبيق مناسبات منطقتك لأجهزة أندرويد';
-
-    const size = await fetchDownloadSize(data.apk_url);
-    if (size) {
-      const label = document.getElementById('appDownloadSize');
-      label.textContent = size;
-      label.hidden = false;
-    }
-
-    btn.hidden = false;
-  } catch (e) {
-    // الخادم متوقف أو النداء فشل: الزائر لا يرى زراً ولا خطأ.
-    console.debug('App download entry unavailable:', e);
-  }
+  btn.href = PLAY_STORE_URL;
+  btn.title = 'تنزيل تطبيق أعراسنا من سوق بلاي';
+  btn.hidden = false;
 }
 
 /**
@@ -650,18 +628,6 @@ function dismissWelcome() {
   }
   // دوره الآن: كانت الشاشة تحجب موضعه في الزيارة الأولى.
   initInstallHint();
-}
-
-/** حجم الملف من ترويسة HEAD — يعود فارغاً بهدوء إن تعذّر. */
-async function fetchDownloadSize(url) {
-  try {
-    const res = await fetch(url, { method: 'HEAD' });
-    const bytes = parseInt(res.headers.get('content-length'), 10);
-    if (!bytes || Number.isNaN(bytes)) return '';
-    return `${Math.round(bytes / (1024 * 1024))} م.ب`;
-  } catch (e) {
-    return '';
-  }
 }
 
 // 1. Socket.io Realtime Setup

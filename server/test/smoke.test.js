@@ -306,6 +306,7 @@ async function run() {
     assert.ok('latest_version' in body);
     assert.ok('min_version' in body);
     assert.ok('apk_url' in body);
+    assert.strictEqual(body.play_store_url, config.app.playStoreUrl);
   });
 
   await test('POST /api/check-collision detects a booked date', async () => {
@@ -8983,15 +8984,16 @@ async function run() {
     assert.strictEqual(Number(after.cnt), Number(before.cnt));
   });
 
-  await test("GET /e/:id/download 302-redirects to the APK url and records app_download_clicked with the event's town", async () => {
+  await test("GET /e/:id/download 302-redirects to Google Play and records app_download_clicked with the event's town", async () => {
     const before = await db.queryOne(
       "SELECT COUNT(*) AS cnt FROM analytics_events WHERE event_name = 'app_download_clicked'"
     );
 
     const res = await fetch(`${baseUrl}/e/${analyticsEventId}/download`, { redirect: 'manual' });
     assert.strictEqual(res.status, 302);
-    const expectedTarget = absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
+    const expectedTarget = config.app.playStoreUrl || absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
     assert.strictEqual(res.headers.get('location'), expectedTarget);
+    assert.ok(expectedTarget.startsWith('https://play.google.com/store/apps/details?id=com.negev.negev_events'));
 
     const after = await db.queryOne(
       "SELECT COUNT(*) AS cnt FROM analytics_events WHERE event_name = 'app_download_clicked'"
@@ -10497,11 +10499,12 @@ async function run() {
     );
   });
 
-  await test('/live/download 302-redirects to the APK url and records app_download_clicked with no content_town', async () => {
+  await test('/live/download 302-redirects to Google Play and records app_download_clicked with no content_town', async () => {
     const res = await fetch(`${baseUrl}/live/download`, { redirect: 'manual' });
     assert.strictEqual(res.status, 302);
-    const expectedTarget = absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
+    const expectedTarget = config.app.playStoreUrl || absoluteMediaUrl(config.app.apkUrl) || config.publicUrl;
     assert.strictEqual(res.headers.get('location'), expectedTarget);
+    assert.ok(expectedTarget.startsWith('https://play.google.com/store/apps/details?id=com.negev.negev_events'));
 
     const row = await db.queryOne(
       "SELECT * FROM analytics_events WHERE event_name = 'app_download_clicked' ORDER BY id DESC LIMIT 1"

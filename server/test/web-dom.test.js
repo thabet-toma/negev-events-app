@@ -7891,6 +7891,23 @@ async function run() {
     );
   });
 
+  await test('app download button links to Google Play (no download attribute) on non-iOS and stays hidden on iOS', () => {
+    const expectedPlayUrl = 'https://play.google.com/store/apps/details?id=com.negev.negev_events&hl=en';
+
+    const dom = buildEnv();
+    dom.window.initAppDownload();
+    const btn = dom.window.document.getElementById('appDownloadBtn');
+    assert.strictEqual(btn.hidden, false);
+    assert.strictEqual(btn.getAttribute('href'), expectedPlayUrl);
+    assert.strictEqual(btn.getAttribute('target'), '_blank');
+    assert.strictEqual(btn.hasAttribute('download'), false);
+    assert.ok(btn.textContent.includes('تنزيل من سوق بلاي'));
+
+    const iosDom = buildEnv({ userAgent: IPHONE_UA });
+    iosDom.window.initAppDownload();
+    assert.strictEqual(iosDom.window.document.getElementById('appDownloadBtn').hidden, true);
+  });
+
   /**
    * The regression this exists for: `hidden` is a browser default
    * (`[hidden] { display: none }`) and ANY author rule that sets `display` on
@@ -8048,10 +8065,22 @@ async function run() {
       ['app.js', APP_JS], ['index.html', INDEX_HTML_RAW], ['styles.css', STYLES_CSS_RAW]
     ]) {
       assert.ok(!/قيّمنا/.test(text), `expected no rate-us prompt in web/${name}`);
-      // أي حوار تقييم يحتاج رابط المتجر نفسه، فلا يكفي غياب الكلمة.
-      assert.ok(!/play\.google\.com/i.test(text), `expected no Play-store rating link in web/${name}`);
       assert.ok(!/rate[_-]?us|RATE_US_COOLDOWN/i.test(text), `expected no rate-us code in web/${name}`);
     }
+    // رابط سوق بلاي المسموح به في الويب هو زرّ تنزيل التطبيق (#appDownloadBtn) وحده — لا حوار تقييم.
+    const doc = new JSDOM(INDEX_HTML_RAW).window.document;
+    const playLinks = [...doc.querySelectorAll('a[href*="play.google.com"]')];
+    assert.deepStrictEqual(
+      playLinks.map(el => el.id),
+      ['appDownloadBtn'],
+      'only #appDownloadBtn may link to Google Play in web/index.html (no rate-us link)'
+    );
+    assert.strictEqual(
+      (APP_JS.match(/play\.google\.com/gi) || []).length,
+      1,
+      'expected only PLAY_STORE_URL for #appDownloadBtn in web/app.js'
+    );
+    assert.ok(!/play\.google\.com/i.test(STYLES_CSS_RAW), 'expected no Play-store link in web/styles.css');
   });
 
   console.log('\nNews ticker & support button (issue #85 batch 6b)');

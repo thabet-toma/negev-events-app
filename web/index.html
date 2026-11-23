@@ -110,7 +110,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- App Styles -->
-  <link rel="stylesheet" href="styles.css?v=2.9.2">
+  <link rel="stylesheet" href="styles.css?v=2.9.3">
 </head>
 <body>
 
@@ -178,14 +178,14 @@
           <i class="fa-solid fa-moon"></i>
         </button>
         <!--
-          مخفي حتى يؤكّد الخادم وجود إصدار منشور (‎/api/app/version‎). الرابط
-          والإصدار والحجم كلها تُملأ وقت التشغيل — لا شيء منها مثبَّت هنا.
+          مخفي مبدئياً وتُظهره `initAppDownload()` لغير أجهزة iOS (أندرويد وسطح
+          المكتب)، ويوجّه الزائر مباشرة إلى صفحة التطبيق على سوق بلاي.
         -->
         <a id="appDownloadBtn" class="app-download-btn" hidden
-           href="#" rel="noopener" download>
-          <i class="fa-brands fa-android"></i>
-          <span>تطبيق أندرويد</span>
-          <span id="appDownloadSize" class="app-download-size" hidden></span>
+           href="https://play.google.com/store/apps/details?id=com.negev.negev_events&amp;hl=en"
+           target="_blank" rel="noopener noreferrer">
+          <i class="fa-brands fa-google-play"></i>
+          <span>تنزيل من سوق بلاي</span>
         </a>
       </div>
     </div>
@@ -2708,6 +2708,6 @@
   <script src="config.js?v=2.5.2"></script>
   <script src="api.js?v=2.5.2"></script>
   <script src="occasionForm.js?v=2.5.2"></script>
-  <script src="app.js?v=2.9.2"></script>
+  <script src="app.js?v=2.9.3"></script>
 </body>
 </html>
