@@ -16,6 +16,7 @@ const shareRoutes = require('./routes/share.routes');
 const shareCard = require('./services/shareCard.service');
 const db = require('./db/pool');
 const events = require('./services/events.service');
+const diwans = require('./services/diwans.service');
 const asyncHandler = require('./utils/asyncHandler');
 const { authenticatedUserId } = require('./utils/rateLimitIdentity');
 const { notFound, errorHandler } = require('./middleware/error');
@@ -128,10 +129,14 @@ function createApp() {
   app.use('/person', shareRoutes.personRouter);
   app.use('/live', shareRoutes.liveRouter);
   app.use('/v', shareRoutes.videoRouter);
+  app.use('/d', shareRoutes.diwanRouter);
 
-  // خريطة الموقع لمحركات البحث (SEO Sitemap) — تُولّد ديناميكياً بكل المناسبات المعتمدة
+  // خريطة الموقع لمحركات البحث (SEO Sitemap) — تُولّد ديناميكياً بكل المناسبات المعتمدة والدواوين النشِطة
   app.get('/sitemap.xml', asyncHandler(async (req, res) => {
-    const sitemapEvents = await events.listSitemapEvents();
+    const [sitemapEvents, sitemapDiwans] = await Promise.all([
+      events.listSitemapEvents(),
+      diwans.listSitemapDiwans()
+    ]);
     const siteUrl = config.publicUrl.replace(/\/+$/, '');
     const urls = [
       `  <url>\n    <loc>${siteUrl}/</loc>\n    <lastmod>${ABOUT_LASTMOD}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
@@ -139,6 +144,10 @@ function createApp() {
       `  <url>\n    <loc>${siteUrl}/live</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`,
       `  <url>\n    <loc>${siteUrl}/privacy.html</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.3</priority>\n  </url>`
     ];
+
+    for (const diwan of sitemapDiwans) {
+      urls.push(`  <url>\n    <loc>${siteUrl}/d/${diwan.id}</loc>\n    <lastmod>${diwan.lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>`);
+    }
 
     for (const evt of sitemapEvents) {
       urls.push(`  <url>\n    <loc>${siteUrl}/e/${evt.id}</loc>\n    <lastmod>${evt.lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);

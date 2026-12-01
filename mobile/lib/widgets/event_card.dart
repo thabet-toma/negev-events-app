@@ -6,6 +6,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/event.dart';
+import '../screens/diwan_detail_screen.dart';
 import '../state/share_event.dart';
 import '../theme.dart';
 
@@ -644,6 +645,16 @@ class CardCaption extends StatelessWidget {
               icon: Icons.groups_outlined,
               color: toneColor,
               text: clan,
+              onTap: event.diwanId == null
+                  ? null
+                  : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DiwanDetailScreen(
+                            diwanId: event.diwanId!,
+                            initialName: clan,
+                          ),
+                        ),
+                      ),
             ),
           const SizedBox(height: 8),
 
@@ -1175,17 +1186,23 @@ class _LetterboxPatternPainter extends CustomPainter {
 /// سطر معلومة واحد في لوح المعلومات: أيقونة بلون النوع ثم النصّ. سطر فارغ لا
 /// يُرسم إطلاقاً.
 class _InfoLine extends StatelessWidget {
-  const _InfoLine({required this.icon, required this.color, required this.text});
+  const _InfoLine({
+    required this.icon,
+    required this.color,
+    required this.text,
+    this.onTap,
+  });
 
   final IconData icon;
   final Color color;
   final String text;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     if (text.trim().isEmpty) return const SizedBox.shrink();
 
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: Row(
         children: [
@@ -1199,12 +1216,21 @@ class _InfoLine extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: context.c.inkSoft,
+                color: onTap != null ? color : context.c.inkSoft,
+                decoration: onTap != null ? TextDecoration.underline : null,
               ),
             ),
           ),
+          if (onTap != null)
+            Icon(Icons.chevron_left_rounded, size: 16, color: color),
         ],
       ),
+    );
+    if (onTap == null) return row;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: row,
     );
   }
 }

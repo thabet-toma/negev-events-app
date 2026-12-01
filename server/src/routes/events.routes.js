@@ -10,6 +10,7 @@ const occasionTypes = require('../services/occasionTypes.service');
 const villages = require('../services/villages.service');
 const townsService = require('../services/towns.service');
 const notifications = require('../services/notifications.service');
+const diwans = require('../services/diwans.service');
 const activity = require('../services/activity.service');
 const facebook = require('../services/facebook.service');
 const { announceNotification, announceNewEvent } = require('../realtime/announce');
@@ -553,10 +554,20 @@ router.post('/events', authenticate, eventMedia, asyncHandler(async (req, res) =
     // الإشارة اللحظية إعلانٌ كذلك (تحمل عنوانه وبلده وتاريخه)، فتصمت مع الصفّ،
     // والمجدول وحده يُطلقهما حين يبلغ الموعد (`jobs/scheduler.js`).
     if (await events.publishGateOpen(created.id)) {
+      const diwan = created.visibility === 'public'
+        ? await diwans.resolveOrCreateForEvent({ ...created, region_id: eventRegionId })
+        : null;
       const announcement = await notifications.notifyNewEvent({ ...created, created_by: req.user.id });
       if (announcement) {
         realtime.emit('new_event_created', created);
         announceNewEvent(announcement);
+        if (diwan) {
+          const diwanNotifs = await notifications.notifyDiwanEvent({
+            diwan,
+            event: { ...created, created_by: req.user.id }
+          });
+          diwanNotifs.forEach(announceNotification);
+        }
       }
     }
     const nudge = await notifications.createEventNudge(created.id, 1);
@@ -920,6 +931,9 @@ router.patch('/events/:id', authenticate, eventMedia, asyncHandler(async (req, r
       eventId,
       details: duplicates.map(duplicate => `#${duplicate.id}`).join('، ')
     });
+  }
+  if (result.status === 'approved' && changes.family_clan !== undefined) {
+    await diwans.syncEventDiwan(eventId);
   }
   // تعديل بقيت معه المناسبة منشورة يصل متابعيها الآن؛ تعديل أعادها للمراجعة
   // يصلهم عند اعتماده (admin.service.js) لا قبله.

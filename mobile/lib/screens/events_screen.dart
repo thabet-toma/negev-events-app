@@ -19,6 +19,7 @@ import '../widgets/async_view.dart'
     show openSupportWhatsApp, showMessage;
 import '../widgets/auth_action_button.dart';
 import '../widgets/congratulations.dart';
+import '../widgets/diwan_emblem.dart';
 import '../widgets/event_card.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/home_sections.dart';
@@ -28,6 +29,8 @@ import '../widgets/region_banner.dart';
 import 'add_event_screen.dart';
 import 'agenda_screen.dart';
 import 'albums_screen.dart';
+import 'diwan_detail_screen.dart';
+import 'diwans_screen.dart';
 import 'edit_event_screen.dart';
 import 'event_details_screen.dart';
 import 'live_screen.dart';
@@ -2262,6 +2265,14 @@ class _EventsScreenState extends State<EventsScreen> with RouteAware {
     return QuickActionsRow(
       actions: [
         QuickAction(
+          key: const Key('home_quick_diwans'),
+          customIcon: const DiwanQuickBadge(),
+          label: 'العائلات',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const DiwansScreen()),
+          ),
+        ),
+        QuickAction(
           key: const Key('home_quick_invites'),
           icon: Icons.mail_outline_rounded,
           label: 'دعواتي',
@@ -2886,6 +2897,16 @@ class _AnnouncementCard extends StatelessWidget {
                           icon: Icons.groups_outlined,
                           color: toneColor,
                           text: event.familyClan,
+                          onTap: event.diwanId == null
+                              ? null
+                              : () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => DiwanDetailScreen(
+                                        diwanId: event.diwanId!,
+                                        initialName: event.familyClan,
+                                      ),
+                                    ),
+                                  ),
                         ),
                         const SizedBox(height: 6),
                         // ما تغيّر هو كل قيمة هذا الكرت: من رتّب وقته على الموعد
@@ -2969,17 +2990,19 @@ class _AnnouncementInfoLine extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.text,
+    this.onTap,
   });
 
   final IconData icon;
   final Color color;
   final String text;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     if (text.trim().isEmpty) return const SizedBox.shrink();
 
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2993,13 +3016,16 @@ class _AnnouncementInfoLine extends StatelessWidget {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 height: 1.4,
-                color: context.c.inkSoft,
+                color: onTap != null ? context.c.gold : context.c.inkSoft,
+                decoration: onTap != null ? TextDecoration.underline : null,
               ),
             ),
           ),
         ],
       ),
     );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, child: row);
   }
 }
 

@@ -1598,3 +1598,35 @@ body {
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* دواوين العائلات في لوحة الإدارة */
+.admin-diwans-list { display: flex; flex-direction: column; gap: 10px; }
+.admin-diwan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-diwan-row.is-inactive { opacity: 0.65; }
+.admin-diwan-info { flex: 1 1 260px; min-width: 0; }
+.admin-diwan-name { font-size: 1rem; font-weight: 800; color: var(--ink); }
+.admin-diwan-meta { font-size: 0.8rem; color: var(--ink-soft); margin-top: 3px; }
+.admin-diwan-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 0.74rem; font-weight: 700; }
+.admin-diwan-badge { padding: 2px 8px; border-radius: 999px; background: var(--surface-sunk); color: var(--ink-soft); }
+.admin-diwan-badge.is-gold { background: var(--featured-gold-wash); color: var(--featured-gold); }
+.admin-diwan-notice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 6px;
+  background: var(--surface-sunk);
+}

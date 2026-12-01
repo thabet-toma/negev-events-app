@@ -15518,10 +15518,10 @@ async function run() {
     assert.ok(hero, 'hero item exists');
     assert.ok(hero.textContent.includes('صمّم بطاقة دعوتك'));
     assert.ok(hero.textContent.includes('١٢ قالباً جاهزاً'));
-    assert.strictEqual(gridItems.length, 7, 'hero + 7 grid items = 8 items total');
+    assert.strictEqual(gridItems.length, 8, 'hero + 8 grid items = 9 items total');
     assert.deepStrictEqual(
       gridItems.map(el => el.querySelector('.featured-grid-title').textContent.trim()),
-      ['حاسبة الذهب', 'محوّل العملات', 'ألبومات الأعراس', 'البث المباشر', 'آخر خبر', 'متاجرنا', 'دفتر النقوط']
+      ['حاسبة الذهب', 'محوّل العملات', 'ألبومات الأعراس', 'البث المباشر', 'آخر خبر', 'متاجرنا', 'دفتر النقوط', 'دواوين العائلات']
     );
     assert.ok(!panel.textContent.includes('أضف عرسك') && !panel.textContent.includes('أضف خدمتك'), 'no publish buttons inside the sheet');
 
@@ -15584,6 +15584,12 @@ async function run() {
     panel.querySelector('[data-special-id="card"]').click();
     assert.strictEqual(backdrop.hidden, true);
     assert.ok(document.getElementById('tabMyList').classList.contains('active-tab'));
+
+    trigger.click();
+    panel.querySelector('[data-special-id="diwans"]').click();
+    assert.strictEqual(backdrop.hidden, true);
+    assert.strictEqual(document.getElementById('diwansScreen').hidden, false);
+    win.closeDiwansScreen();
 
     // Guest clicking card or nokoot gets prompted to sign in
     const guestDom = buildEnv({ loggedIn: false });
@@ -22183,13 +22189,13 @@ async function run() {
       'and right before the existing feed'
     );
     assert.strictEqual(
-      doc.querySelectorAll('.home-quick-actions .home-quick-action').length, 5,
-      'five quick action tiles'
+      doc.querySelectorAll('.home-quick-actions .home-quick-action').length, 6,
+      'six quick action tiles'
     );
     assert.strictEqual(
       [...doc.querySelectorAll('.home-quick-actions .home-quick-label')].map(node => node.textContent).join('|'),
-      'دعواتي|تقويمي|أنشئ مناسبة|استوديو الدعوات|المزوّدون',
-      'with the reference wording, in order'
+      'العائلات|دعواتي|تقويمي|أنشئ مناسبة|استوديو الدعوات|المزوّدون',
+      'with العائلات first and reference wording, in order'
     );
   });
 
@@ -22252,6 +22258,201 @@ async function run() {
     assert.doesNotMatch(mobileBlock[0], /#tabHome\s*>\s*\.story-carousel-section[^}]*display:\s*none/, 'story carousel must stay visible on mobile home');
     assert.doesNotMatch(mobileBlock[0], /#tabHome\s*>\s*\.featured-events-section[^}]*display:\s*none/, 'featured events must stay visible on mobile home');
     assert.match(STYLES_CSS_RAW, /#tabHome\.has-active-filters\s*>\s*\.story-carousel-section[^}]*display:\s*none\s*!important/, 'CSS hides discovery sections during active search');
+  });
+
+  console.log('\nدواوين العائلات وتحسين محركات البحث (2026-12)');
+
+  await test('مدخل «العائلات» أول الاختصارات السريعة ولا شريحة للدواوين في شريط الفلاتر العلوي، ويفتح قائمة الدواوين الأفقية وتفاصيل الديوان والمتابعة والتنويهات', async () => {
+    const sampleDiwan = {
+      id: 41,
+      name: 'ديوان آل رجال',
+      family_key: 'رجال',
+      town: 'رهط',
+      region_name: 'النقب',
+      description: 'بيت العائلة الجامع لأفراحها ومناسباتها',
+      cover_url: null,
+      location_name: 'حارة ٣',
+      latitude: 31.3925,
+      longitude: 34.7544,
+      waze_url: 'https://waze.com/ul?ll=31.3925,34.7544&navigate=yes',
+      is_active: true,
+      is_featured: true,
+      upcoming_count: 1,
+      total_events_count: 2,
+      albums_count: 1,
+      followers_count: 14,
+      active_notices_count: 1,
+      is_followed: false,
+      can_manage_notices: true
+    };
+    const postedNotices = [];
+    let followCalls = 0;
+
+    const dom = buildEnv({
+      loggedIn: true,
+      onBeforeEval: (w) => {
+        const base = buildFetchStub();
+        const feedEvents = [
+          {
+            id: 501,
+            title: 'عرس سالم',
+            groom_name: 'سالم',
+            family_clan: 'آل رجال',
+            diwan_id: 41,
+            town: 'رهط',
+            location_name: 'ديوان العائلة',
+            event_date: '2099-05-01',
+            dinner_time: '19:00',
+            reactions: {},
+            honorees: [{ id: 1, name: 'سالم' }],
+            occasion_type: OCCASION_TYPES_FIXTURE[0]
+          }
+        ];
+        w.fetch = async (url, init = {}) => {
+          const u = String(url);
+          if (new URL(u, 'http://localhost').pathname === '/api/events') {
+            return jsonResponse({ success: true, events: feedEvents, pagination: { page: 1, totalPages: 1 }, announcements: [] });
+          }
+          if (u.includes('/api/diwans/41/follow')) {
+            followCalls += 1;
+            const unfollow = (init.method || 'GET').toUpperCase() === 'DELETE';
+            sampleDiwan.is_followed = !unfollow;
+            sampleDiwan.followers_count = unfollow ? 14 : 15;
+            return {
+              ok: true,
+              status: 200,
+              async json() {
+                return { success: true, is_followed: sampleDiwan.is_followed, followers_count: sampleDiwan.followers_count };
+              }
+            };
+          }
+          if (u.includes('/api/diwans/41/notices') && (init.method || 'GET').toUpperCase() === 'POST') {
+            const payload = JSON.parse(init.body || '{}');
+            postedNotices.push(payload);
+            return {
+              ok: true,
+              status: 201,
+              async json() {
+                return {
+                  success: true,
+                  notice: { id: 99, diwan_id: 41, title: payload.title, body: payload.body, is_pinned: !!payload.is_pinned }
+                };
+              }
+            };
+          }
+          if (u.match(/\/api\/diwans\/41(\?|$)/)) {
+            return {
+              ok: true,
+              status: 200,
+              async json() {
+                return {
+                  success: true,
+                  diwan: sampleDiwan,
+                  notices: [
+                    { id: 10, diwan_id: 41, title: 'بيان استقبال', body: 'اللقاء بعد صلاة العصر', is_pinned: true }
+                  ],
+                  occasion_types: [{ id: 1, name: 'عرس', icon: '💍', color: '#C9A84C' }],
+                  events: [
+                    {
+                      id: 501,
+                      title: 'عرس سالم',
+                      groom_name: 'سالم',
+                      family_clan: 'آل رجال',
+                      diwan_id: 41,
+                      town: 'رهط',
+                      location_name: 'ديوان العائلة',
+                      event_date: '2099-05-01',
+                      dinner_time: '19:00',
+                      reactions: {},
+                      honorees: [{ id: 1, name: 'سالم' }],
+                      occasion_type: OCCASION_TYPES_FIXTURE[0]
+                    }
+                  ],
+                  events_pagination: { page: 1, limit: 30, total: 1, totalPages: 1 },
+                  albums: [
+                    { id: 77, title: 'ألبوم فرح آل رجال', town: 'رهط', photo_count: 12, video_count: 0 }
+                  ]
+                };
+              }
+            };
+          }
+          if (u.includes('/api/diwans')) {
+            return {
+              ok: true,
+              status: 200,
+              async json() {
+                return {
+                  success: true,
+                  diwans: [sampleDiwan],
+                  pagination: { page: 1, limit: 30, total: 1, totalPages: 1 }
+                };
+              }
+            };
+          }
+          return base(url, init);
+        };
+      }
+    });
+    await flushBoot();
+    const doc = dom.window.document;
+
+    // 1) لا شريحة باسم العائلات/الدواوين في شريط الفلاتر العلوي.
+    const chipsText = doc.querySelector('#tabHome .filter-chips-row').textContent;
+    assert.ok(!chipsText.includes('العائلات') && !chipsText.includes('دواوين'), 'no diwans chip in top filter bar');
+
+    // 2) النقر على زر «العائلات» الأول في الاختصارات يفتح #diwansScreen ويعرض البطاقة الأفقية وشعار قوس الديوان (آل).
+    const quickBtn = doc.getElementById('homeQuickDiwansBtn');
+    assert.ok(quickBtn && quickBtn.textContent.includes('العائلات'));
+    quickBtn.click();
+    const screen = doc.getElementById('diwansScreen');
+    assert.strictEqual(screen.hidden, false);
+    await waitFor(() => doc.querySelectorAll('#diwansList .diwan-row-card').length === 1);
+    const card = doc.querySelector('#diwansList .diwan-row-card');
+    assert.ok(card.textContent.includes('ديوان آل رجال'));
+    assert.ok(card.innerHTML.includes('آل'), 'default emblem shows bold gold آل arch SVG');
+
+    // 3) فتح تفاصيل الديوان، متابعة، إضافة تنويه، والتبديل لتبويب الألبومات.
+    card.click();
+    await waitFor(() => doc.getElementById('diwanDetailView').hidden === false && doc.getElementById('diwanDetailHero').textContent.includes('ديوان آل رجال'));
+    assert.ok(doc.getElementById('diwanNoticesSection').textContent.includes('بيان استقبال'));
+
+    doc.querySelector('#diwanDetailHero .diwan-hero-btn').click();
+    await waitFor(() => followCalls === 1 && doc.querySelector('#diwanDetailHero .diwan-hero-btn.is-followed') !== null);
+
+    doc.querySelector('#diwanDetailHero button[onclick*="toggleDiwanNoticeForm(true)"]').click();
+    assert.strictEqual(doc.getElementById('diwanNoticeForm').hidden, false);
+    doc.getElementById('diwanNoticeTitle').value = 'دعوة عشاء';
+    doc.getElementById('diwanNoticeBody').value = 'الحضور الساعة السابعة';
+    doc.getElementById('diwanNoticeForm').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+    await waitFor(() => postedNotices.length === 1);
+    assert.strictEqual(postedNotices[0].title, 'دعوة عشاء');
+
+    doc.getElementById('diwanTabAlbums').click();
+    await waitFor(() => doc.getElementById('diwanDetailContent').textContent.includes('ألبوم فرح آل رجال'));
+
+    // 4) العودة وإغلاق شاشة الدواوين ثم النقر على اسم العائلة في كرت التغذية يفتح الديوان مباشرة.
+    dom.window.closeDiwansScreen();
+    assert.strictEqual(screen.hidden, true);
+    await waitFor(() => doc.querySelector('#eventsContainer .card-clan-btn') !== null);
+    const clanBtn = doc.querySelector('#eventsContainer .card-clan-btn');
+    assert.ok(clanBtn, 'event card renders clickable clan link when diwan_id is set');
+    clanBtn.click();
+    await waitFor(() => doc.getElementById('diwansScreen').hidden === false && doc.getElementById('diwanDetailView').hidden === false);
+  });
+
+  await test('SEO: web/robots.txt يسمح بفهرسة صفحات الدواوين /d/ ومقروءات الـAPI العامة ويحظر الإدارة والمصادقة، وindex.html يعزّز اسم أعراسنا', () => {
+    const robots = fs.readFileSync(path.join(__dirname, '../../web/robots.txt'), 'utf8');
+    assert.match(robots, /^Allow:\s*\/d\/$/m);
+    assert.match(robots, /^Allow:\s*\/api\/events$/m);
+    assert.match(robots, /^Allow:\s*\/api\/diwans$/m);
+    assert.match(robots, /^Disallow:\s*\/api\/admin\/$/m);
+    assert.match(robots, /^Disallow:\s*\/api\/auth\/$/m);
+    assert.match(robots, /^Sitemap:\s*https:\/\/munasbat\.ktra-pro\.tech\/sitemap\.xml$/m);
+
+    const indexHtml = fs.readFileSync(path.join(__dirname, '../../web/index.html'), 'utf8');
+    assert.ok(indexHtml.includes('<title>أعراسنا |'), 'title highlights أعراسنا');
+    assert.ok(indexHtml.includes('دواوين العائلات'), 'description/about mentions دواوين العائلات');
+    assert.ok(indexHtml.includes('MobileApplication'), 'includes MobileApplication structured data');
   });
 
   console.log(`\n${passed} passed, ${failed} failed\n`);

@@ -2916,6 +2916,8 @@ function switchAdminTab(tabId) {
     renderBroadcastComposer();
   } else if (tabId === 'tabPeople') {
     loadAdminPeople();
+  } else if (tabId === 'tabDiwans') {
+    initAdminDiwansTab();
   } else if (tabId === 'tabAdminAlbums') {
     initAdminAlbumsTab();
   } else if (tabId === 'tabStories') {
@@ -9489,5 +9491,364 @@ async function mergePeopleInto(targetId) {
     loadAdminPeople();
   } catch (error) {
     showAdminNotice(error.message || 'تعذّر الدمج', 'خطأ');
+  }
+}
+
+// ======================================================================
+// دواوين العائلات في لوحة الإدارة
+// ======================================================================
+
+let adminDiwansCache = [];
+let adminDiwansSearchTimer = null;
+let editingDiwanId = null;
+
+function initAdminDiwansTab() {
+  const filter = document.getElementById('adminDiwansTownFilter');
+  if (filter && filter.options.length <= 1) {
+    const current = filter.value;
+    filter.innerHTML = [
+      '<option value="">كل البلدات</option>',
+      ...(TOWNS || []).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
+    ].join('');
+    if (current) filter.value = current;
+  }
+  loadAdminDiwans();
+}
+
+function debounceAdminDiwansSearch() {
+  clearTimeout(adminDiwansSearchTimer);
+  adminDiwansSearchTimer = setTimeout(loadAdminDiwans, 260);
+}
+
+async function loadAdminDiwans() {
+  const box = document.getElementById('adminDiwansList');
+  if (!box) return;
+  box.innerHTML = '<p class="admin-empty">جاري تحميل الدواوين...</p>';
+  try {
+    const search = (document.getElementById('adminDiwansSearch')?.value || '').trim();
+    const town = document.getElementById('adminDiwansTownFilter')?.value || '';
+    const qs = new URLSearchParams({ limit: '100' });
+    if (search) qs.set('search', search);
+    if (town) qs.set('town', town);
+
+    const res = await adminFetch(`/api/admin/diwans?${qs.toString()}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر تحميل الدواوين');
+    adminDiwansCache = Array.isArray(data.diwans) ? data.diwans : [];
+    if (!adminDiwansCache.length) {
+      box.innerHTML = '<p class="admin-empty">لا توجد دواوين مطابقة.</p>';
+      return;
+    }
+
+    box.innerHTML = adminDiwansCache.map(d => `
+      <div class="admin-diwan-row${d.is_active ? '' : ' is-inactive'}">
+        <div class="admin-diwan-info">
+          <div class="admin-diwan-name">${escapeHtml(d.name)}</div>
+          <div class="admin-diwan-meta">
+            ${d.town ? `📍 ${escapeHtml(d.town)} · ` : ''}المفتاح: <code>${escapeHtml(d.family_key)}</code>
+            ${d.manager ? ` · المسؤول: ${escapeHtml(d.manager.full_name || '')} (${escapeHtml(d.manager.phone_number || '')})` : ''}
+          </div>
+          <div class="admin-diwan-badges">
+            ${d.is_featured ? '<span class="admin-diwan-badge is-gold">★ مميّز</span>' : ''}
+            ${!d.is_active ? '<span class="admin-diwan-badge">مخفي</span>' : ''}
+            <span class="admin-diwan-badge">${d.is_auto ? 'تلقائي' : 'يدوي'}</span>
+            <span class="admin-diwan-badge">📅 ${Number(d.events_count || 0)} مناسبة</span>
+            <span class="admin-diwan-badge">👥 ${Number(d.followers_count || 0)} متابع</span>
+            <span class="admin-diwan-badge">📢 ${Number(d.notices_count || 0)} تنويه</span>
+          </div>
+        </div>
+        <button type="button" class="admin-btn-primary" onclick="openDiwanAdminModal(${d.id})">إدارة</button>
+      </div>
+    `).join('');
+  } catch (err) {
+    box.innerHTML = `<p class="admin-empty">${escapeHtml(err.message || 'تعذّر تحميل الدواوين')}</p>`;
+  }
+}
+
+async function openDiwanAdminModal(diwanId) {
+  editingDiwanId = diwanId || null;
+  const modal = document.getElementById('diwanAdminModal');
+  if (!modal) return;
+
+  const townSelect = document.getElementById('diwanFormTown');
+  if (townSelect) {
+    townSelect.innerHTML = [
+      '<option value="">— غير محددة —</option>',
+      ...(TOWNS || []).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
+    ].join('');
+  }
+
+  const diwan = diwanId ? adminDiwansCache.find(d => d.id === diwanId) : null;
+  document.getElementById('diwanModalTitle').textContent = diwan ? `إدارة: ${diwan.name}` : 'إنشاء ديوان جديد';
+  document.getElementById('diwanFormKeyGroup').style.display = diwan ? 'none' : 'block';
+  document.getElementById('diwanFormName').value = diwan ? diwan.name : '';
+  document.getElementById('diwanFormKey').value = diwan ? diwan.family_key : '';
+  if (townSelect) townSelect.value = (diwan && diwan.town) ? diwan.town : '';
+  document.getElementById('diwanFormLocation').value = (diwan && diwan.location_name) || '';
+  document.getElementById('diwanFormLat').value = (diwan && diwan.latitude != null) ? String(diwan.latitude) : '';
+  document.getElementById('diwanFormLng').value = (diwan && diwan.longitude != null) ? String(diwan.longitude) : '';
+  document.getElementById('diwanFormDesc').value = (diwan && diwan.description) || '';
+  document.getElementById('diwanFormActive').checked = diwan ? Boolean(diwan.is_active) : true;
+  document.getElementById('diwanFormFeatured').checked = diwan ? Boolean(diwan.is_featured) : false;
+
+  const extras = document.getElementById('diwanModalExtras');
+  const superExtras = document.getElementById('diwanSuperExtras');
+  const deleteWrap = document.getElementById('diwanDeleteWrap');
+  const coverPrev = document.getElementById('diwanCoverPreview');
+  const clearCoverBtn = document.getElementById('diwanClearCoverBtn');
+
+  if (diwan) {
+    extras.style.display = 'block';
+    const isSuper = isSuperAdminRole();
+    superExtras.style.display = isSuper ? 'block' : 'none';
+    deleteWrap.style.display = isSuper ? 'block' : 'none';
+
+    if (diwan.cover_url) {
+      coverPrev.src = diwan.cover_url;
+      coverPrev.style.display = 'block';
+      clearCoverBtn.style.display = 'inline-flex';
+    } else {
+      coverPrev.style.display = 'none';
+      clearCoverBtn.style.display = 'none';
+    }
+
+    if (isSuper) {
+      await populateDiwanManagerSelect(diwan.manager ? diwan.manager.id : null);
+      const mergeSel = document.getElementById('diwanMergeTargetSelect');
+      if (mergeSel) {
+        const targets = adminDiwansCache.filter(x => x.id !== diwan.id);
+        mergeSel.innerHTML = [
+          '<option value="">اختر الديوان الهدف...</option>',
+          ...targets.map(t => `<option value="${t.id}">${escapeHtml(t.name)}${t.town ? ` (${escapeHtml(t.town)})` : ''}</option>`)
+        ].join('');
+      }
+    }
+    await loadAdminDiwanNotices(diwan.id);
+  } else {
+    extras.style.display = 'none';
+  }
+
+  modal.style.display = 'flex';
+}
+
+function closeDiwanAdminModal() {
+  const modal = document.getElementById('diwanAdminModal');
+  if (modal) modal.style.display = 'none';
+  editingDiwanId = null;
+}
+
+async function populateDiwanManagerSelect(selectedUserId) {
+  const select = document.getElementById('diwanManagerSelect');
+  if (!select) return;
+  select.innerHTML = '<option value="">بلا مسؤول</option>';
+  try {
+    const res = await adminFetch('/api/admin/users');
+    const data = await res.json();
+    const users = Array.isArray(data.users) ? data.users : [];
+    select.innerHTML = [
+      '<option value="">بلا مسؤول</option>',
+      ...users.map(u => `<option value="${u.id}">${escapeHtml(`${u.full_name || 'مستخدم'}${u.phone_number ? ` — ${u.phone_number}` : ''}`)}</option>`)
+    ].join('');
+    if (selectedUserId) select.value = String(selectedUserId);
+  } catch (e) {}
+}
+
+async function saveDiwanAdminForm(event) {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('diwanFormName').value.trim(),
+    town: document.getElementById('diwanFormTown').value || null,
+    location_name: document.getElementById('diwanFormLocation').value.trim() || null,
+    latitude: document.getElementById('diwanFormLat').value.trim() || null,
+    longitude: document.getElementById('diwanFormLng').value.trim() || null,
+    description: document.getElementById('diwanFormDesc').value.trim() || null,
+    is_active: document.getElementById('diwanFormActive').checked,
+    is_featured: document.getElementById('diwanFormFeatured').checked
+  };
+  if (!editingDiwanId) {
+    const keyVal = document.getElementById('diwanFormKey').value.trim();
+    if (keyVal) payload.family_key = keyVal;
+  }
+
+  try {
+    const url = editingDiwanId ? `/api/admin/diwans/${editingDiwanId}` : '/api/admin/diwans';
+    const method = editingDiwanId ? 'PATCH' : 'POST';
+    const res = await adminFetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر حفظ الديوان');
+    showAdminNotice(data.message || 'تم الحفظ بنجاح', 'نجاح');
+    closeDiwanAdminModal();
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر حفظ الديوان', 'خطأ');
+  }
+}
+
+async function uploadDiwanAdminCover(input) {
+  if (!editingDiwanId || !input.files || !input.files[0]) return;
+  const fd = new FormData();
+  fd.append('cover', input.files[0]);
+  try {
+    const res = await adminFetch(`/api/admin/diwans/${editingDiwanId}/cover`, {
+      method: 'POST',
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر رفع الصورة');
+    const prev = document.getElementById('diwanCoverPreview');
+    const clr = document.getElementById('diwanClearCoverBtn');
+    if (prev && data.diwan?.cover_url) {
+      prev.src = data.diwan.cover_url;
+      prev.style.display = 'block';
+    }
+    if (clr) clr.style.display = 'inline-flex';
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر رفع الصورة', 'خطأ');
+  } finally {
+    input.value = '';
+  }
+}
+
+async function clearDiwanAdminCover() {
+  if (!editingDiwanId) return;
+  try {
+    const res = await adminFetch(`/api/admin/diwans/${editingDiwanId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cover_url: null })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر إزالة الصورة');
+    document.getElementById('diwanCoverPreview').style.display = 'none';
+    document.getElementById('diwanClearCoverBtn').style.display = 'none';
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر إزالة الصورة', 'خطأ');
+  }
+}
+
+async function saveDiwanManagerLink() {
+  if (!editingDiwanId) return;
+  const userId = document.getElementById('diwanManagerSelect')?.value || null;
+  try {
+    const res = await adminFetch(`/api/admin/diwans/${editingDiwanId}/manager`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId ? Number(userId) : null })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر حفظ الربط');
+    showAdminNotice(data.message || 'تم التحديث', 'نجاح');
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر حفظ الربط', 'خطأ');
+  }
+}
+
+async function mergeCurrentDiwan() {
+  if (!editingDiwanId) return;
+  const intoId = Number(document.getElementById('diwanMergeTargetSelect')?.value);
+  if (!intoId) {
+    showAdminNotice('اختر الديوان الهدف أولاً', 'تنبيه');
+    return;
+  }
+  if (!confirm('سيتم نقل كل المناسبات والمتابعين والتنويهات إلى الديوان الهدف وحذف هذا الديوان. متابعة؟')) return;
+  try {
+    const res = await adminFetch(`/api/admin/diwans/${editingDiwanId}/merge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ into_id: intoId })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر الدمج');
+    showAdminNotice(data.message || 'تم الدمج', 'نجاح');
+    closeDiwanAdminModal();
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر الدمج', 'خطأ');
+  }
+}
+
+async function deleteCurrentDiwan() {
+  if (!editingDiwanId) return;
+  if (!confirm('حذف الديوان نهائياً؟ (المناسبات لا تُحذف بل يُفك ربطها بالديوان)')) return;
+  try {
+    const res = await adminFetch(`/api/admin/diwans/${editingDiwanId}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر الحذف');
+    showAdminNotice(data.message || 'تم الحذف', 'نجاح');
+    closeDiwanAdminModal();
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر الحذف', 'خطأ');
+  }
+}
+
+async function loadAdminDiwanNotices(diwanId) {
+  const box = document.getElementById('adminDiwanNoticesList');
+  if (!box) return;
+  try {
+    const res = await adminFetch(`/api/diwans/${diwanId}`);
+    const data = await res.json().catch(() => ({}));
+    const notices = Array.isArray(data.notices) ? data.notices : [];
+    if (!notices.length) {
+      box.innerHTML = '<p class="admin-empty">لا توجد تنويهات حالية.</p>';
+      return;
+    }
+    box.innerHTML = notices.map(n => `
+      <div class="admin-diwan-notice-row">
+        <div>
+          <strong>${n.is_pinned ? '📌 ' : ''}${escapeHtml(n.title)}</strong>
+          <div style="font-size:0.82rem; color:var(--ink-soft); margin-top:2px;">${escapeHtml(n.body)}</div>
+        </div>
+        <button type="button" class="btn-reject" onclick="deleteAdminDiwanNotice(${diwanId}, ${n.id})">حذف</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '';
+  }
+}
+
+async function addAdminDiwanNotice() {
+  if (!editingDiwanId) return;
+  const title = (document.getElementById('adminDiwanNoticeTitle')?.value || '').trim();
+  const body = (document.getElementById('adminDiwanNoticeBody')?.value || '').trim();
+  const is_pinned = Boolean(document.getElementById('adminDiwanNoticePinned')?.checked);
+  if (!title || !body) {
+    showAdminNotice('أدخل عنوان ونص التنويه', 'تنبيه');
+    return;
+  }
+  try {
+    const res = await adminFetch(`/api/diwans/${editingDiwanId}/notices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, body, is_pinned })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر نشر التنويه');
+    document.getElementById('adminDiwanNoticeTitle').value = '';
+    document.getElementById('adminDiwanNoticeBody').value = '';
+    document.getElementById('adminDiwanNoticePinned').checked = false;
+    await loadAdminDiwanNotices(editingDiwanId);
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر نشر التنويه', 'خطأ');
+  }
+}
+
+async function deleteAdminDiwanNotice(diwanId, noticeId) {
+  try {
+    const res = await adminFetch(`/api/diwans/${diwanId}/notices/${noticeId}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.message || 'تعذّر حذف التنويه');
+    await loadAdminDiwanNotices(diwanId);
+    loadAdminDiwans();
+  } catch (err) {
+    showAdminNotice(err.message || 'تعذّر حذف التنويه', 'خطأ');
   }
 }

@@ -44,6 +44,7 @@ const settings = require('../services/settings.service');
 const liveHub = require('../services/liveHub.service');
 const analytics = require('../services/analytics.service');
 const albums = require('../services/albums.service');
+const diwans = require('../services/diwans.service');
 const shareCard = require('../services/shareCard.service');
 // بطاقة الدعوة (#180): `primaryCardForEvent` تقرأ `event_cards`، و`CARD_SIZES`
 // هي مصدر الأبعاد المعلنة مع `og:image` حين تكون البطاقة الأساسية للمناسبة.
@@ -63,6 +64,7 @@ const photoRouter = express.Router();
 const albumRouter = express.Router();
 const personRouter = express.Router();
 const videoRouter = express.Router();
+const diwanRouter = express.Router();
 
 // helmet's CSP is globally disabled (server/src/app.js — the UI loads posters,
 // audio and map tiles from third-party CDNs), so this one HTML-emitting route
@@ -483,6 +485,7 @@ function pageStyle(palette) {
   .body { padding: 20px 22px 26px; }
   .names { font-size: 25px; font-weight: 700; margin: 0; line-height: 1.5; }
   .clan { font-size: 15px; color: ${palette.faint}; margin: 7px 0 0; }
+  .clan-link { color: inherit; text-decoration: none; border-bottom: 1px dotted ${withAlphaCss(palette.accent, 0.6)}; }
   /* Place · occasion type — visible on every page, including an upcoming one:
      it is what tells a crawler (and a visitor) that this URL is the town's
      عرس, not a bare poster with a download link. */
@@ -708,7 +711,9 @@ ${chip}
 </div>
 <div class="body">
 <h1 class="names">${escapeHtml(names)}</h1>
-${event.family_clan ? `<p class="clan">${escapeHtml(event.family_clan)}</p>` : ''}
+${event.family_clan ? (event.diwan_id
+    ? `<p class="clan"><a class="clan-link" href="${escapeHtml(`${siteRootUrl}/d/${event.diwan_id}`)}">${escapeHtml(event.family_clan)}</a></p>`
+    : `<p class="clan">${escapeHtml(event.family_clan)}</p>`) : ''}
 ${whereLine}
 ${expiredDate ? `<p class="expired-date">${escapeHtml(expiredDate)}</p>` : ''}
 <hr class="rule">
@@ -2216,4 +2221,155 @@ videoRouter.get('/:id/card.jpg', asyncHandler(async (req, res) => {
   }
 }));
 
-module.exports = { eventRouter, liveRouter, photoRouter, albumRouter, personRouter, videoRouter };
+/**
+ * ختم «قوس الديوان الكحلي الذهبي» بكلمة «آل» — مرجع التصميم المعتمد للديوان.
+ */
+function diwanEmblemSvg(size = 76) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 80 80" aria-hidden="true" style="display:block;flex-shrink:0;">
+  <defs>
+    <linearGradient id="dNavBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C1B2A"/>
+      <stop offset="100%" stop-color="#1B3552"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="72" height="72" rx="20" fill="url(#dNavBg)" stroke="#D4AF37" stroke-width="2.5"/>
+  <path d="M16 64 V34 Q40 12 64 34 V64" fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.78"/>
+  <polygon points="40,14 43,17 40,20 37,17" fill="#D4AF37"/>
+  <text x="40" y="53" text-anchor="middle" fill="#F4D57B" font-size="29" font-weight="900" font-family="Cairo, Tahoma, Arial, sans-serif">آل</text>
+</svg>`;
+}
+
+/**
+ * `GET /d/:id` — صفحة الديوان العامة القابلة للمشاركة والفهرسة (ADR-0006):
+ * بلا `<script>` وبنفس `SHARE_CSP`، وتجمع اسم الديوان وبلدته ونبذته وتنويهاته
+ * النشِطة وروابط مناسبات العائلة `/e/:id` دون قاعة أو موعد مناسبة قادمة.
+ */
+function renderDiwanPage({ diwan, notices = [], events: diwanEvents = [] }) {
+  const siteRootUrl = config.publicUrl.replace(/\/+$/, '');
+  const pageUrl = `${siteRootUrl}/d/${diwan.id}`;
+  const openInAppUrl = `${siteRootUrl}/?diwan=${diwan.id}`;
+  const heading = diwan.name;
+  const placeParts = [diwan.town, diwan.region_name].filter(Boolean);
+  const counts = [
+    diwan.upcoming_count > 0 ? `${diwan.upcoming_count} قادمة` : '',
+    diwan.total_events_count > 0 ? `${diwan.total_events_count} مناسبة` : '',
+    diwan.followers_count > 0 ? `${diwan.followers_count} متابع` : ''
+  ].filter(Boolean).join(' · ');
+  const description = [
+    heading,
+    placeParts.join(' — '),
+    diwan.description || 'أفراح ومناسبات وتنويهات العائلة عبر منصة أعراسنا',
+    counts
+  ].filter(Boolean).join(' · ');
+  const pageTitle = `${heading}${diwan.town ? ` — ${diwan.town}` : ''} | أعراسنا`;
+  const ogImage = diwan.cover_url || `${siteRootUrl}/icons/icon-512.png`;
+
+  const noticesHtml = notices.length
+    ? `<section class="box">
+        <h2 class="sec-title">تنويهات الديوان</h2>
+        <ul class="list">
+          ${notices.map(n => `<li class="item">
+            <strong>${escapeHtml(n.title)}</strong>
+            <p class="sub">${escapeHtml(n.body)}</p>
+          </li>`).join('\n')}
+        </ul>
+      </section>`
+    : '';
+
+  const eventsHtml = diwanEvents.length
+    ? `<section class="box">
+        <h2 class="sec-title">مناسبات العائلة</h2>
+        <ul class="list">
+          ${diwanEvents.map(ev => {
+            const meta = [ev.occasion_type_name, ev.town, ev.is_expired ? 'انتهت' : 'قادمة'].filter(Boolean).join(' · ');
+            return `<li class="item"><a class="ev-link" href="${escapeHtml(`${siteRootUrl}/e/${ev.id}`)}">
+              <strong>${escapeHtml(ev.title)}</strong>
+              ${meta ? `<span class="meta">${escapeHtml(meta)}</span>` : ''}
+            </a></li>`;
+          }).join('\n')}
+        </ul>
+      </section>`
+    : '';
+
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(pageTitle)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="${escapeHtml(pageUrl)}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_AR">
+  <meta property="og:site_name" content="أعراسنا">
+  <meta property="og:title" content="${escapeHtml(pageTitle)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:image" content="${escapeHtml(ogImage)}">
+  <meta property="og:url" content="${escapeHtml(pageUrl)}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escapeHtml(pageTitle)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
+  <meta name="twitter:image" content="${escapeHtml(ogImage)}">
+  <style>${SHARE_PAGE_CSS}
+    .hero { background: linear-gradient(135deg, #0c1b2a 0%, #16304a 100%); border: 1.5px solid rgba(212,175,55,0.55); border-radius: 20px; padding: 18px; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+    .hero-cover { width: 76px; height: 76px; border-radius: 18px; object-fit: cover; border: 2px solid #d4af37; flex-shrink: 0; }
+    .hero h1 { margin: 0 0 4px; color: #ffffff; font-size: 1.3rem; }
+    .hero .place { margin: 0; font-size: 0.88rem; color: #f4d57b; font-weight: 700; }
+    .hero .stats { margin: 6px 0 0; font-size: 0.82rem; color: #c7d5e2; }
+    .box { background: #102030; border: 1px solid #24384a; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+    .sec-title { margin: 0 0 10px; font-size: 1rem; color: #f4d57b; }
+    .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .item { background: #0b1724; border: 1px solid #1e3347; border-radius: 12px; padding: 10px 12px; }
+    .item strong { display: block; color: #ffffff; font-size: 0.94rem; }
+    .sub { margin: 4px 0 0; font-size: 0.84rem; color: #b7c8d8; }
+    .ev-link { display: block; text-decoration: none; color: inherit; }
+    .meta { display: block; margin-top: 3px; font-size: 0.8rem; color: #9fc7de; }
+    .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .cta-sec { display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 12px 18px; border-radius: 999px; border: 1px solid #2e4963; color: #eef6fb; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><span>أعراسنا · دواوين العائلات</span><a href="${escapeHtml(siteRootUrl)}">الموقع</a></div>
+    <section class="hero">
+      ${diwan.cover_url
+        ? `<img class="hero-cover" src="${escapeHtml(diwan.cover_url)}" alt="${escapeHtml(heading)}">`
+        : diwanEmblemSvg(76)}
+      <div>
+        <h1>${escapeHtml(heading)}</h1>
+        ${placeParts.length ? `<p class="place">${escapeHtml(placeParts.join(' · '))}</p>` : ''}
+        ${counts ? `<p class="stats">${escapeHtml(counts)}</p>` : ''}
+      </div>
+    </section>
+    ${diwan.description ? `<p>${escapeHtml(diwan.description)}</p>` : ''}
+    ${noticesHtml}
+    ${eventsHtml}
+    <div class="actions">
+      <a class="cta" href="${escapeHtml(openInAppUrl)}">افتح ${escapeHtml(heading)} في أعراسنا</a>
+      <a class="cta-sec" href="${escapeHtml(appDownloadTarget())}">حمّل تطبيق أعراسنا</a>
+    </div>
+    <p class="note">صفحة ديوان عائلة عامة على منصة أعراسنا — مناسبات النقب والبلدات العربية.</p>
+  </main>
+</body>
+</html>`;
+}
+
+diwanRouter.get('/:id', asyncHandler(async (req, res) => {
+  const diwanId = shareIdOrNull(req.params.id);
+  const data = diwanId ? await diwans.getShareDiwan(diwanId) : null;
+  if (!data) {
+    sendNotFound(res);
+    return;
+  }
+  res
+    .status(200)
+    .type('html')
+    .set({
+      'Content-Security-Policy': SHARE_CSP,
+      'Cache-Control': 'public, max-age=300'
+    })
+    .send(renderDiwanPage(data));
+}));
+
+module.exports = { eventRouter, liveRouter, photoRouter, albumRouter, personRouter, videoRouter, diwanRouter };
