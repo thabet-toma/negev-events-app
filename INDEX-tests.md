@@ -3,7 +3,7 @@
 > **مولَّد من `server/scripts/build-index.js` — لا تحرّره بيدك؛ شغّل `npm run index:build`.**
 > ملحق `INDEX.md`: كل حالة `await test(` في ملفَي الاختبار، مرتّبة بالملف ثم السطر.
 
-## حالات الاختبار — 1483
+## حالات الاختبار — 1484
 
 `npm test` يشغّل `web-dom` ثم `smoke`؛ `smoke` يحتاج MySQL حيّة، وكل حالة معرَّفة داخل ملفها.
 
@@ -908,6 +908,7 @@
 | `متابعة الديوان وإدارة التنويهات (404 لغير المخوّل، نجاح للمربوط) وإشعار المتابع` | `server/test/smoke.test.js:23061` |
 | `صفحة المشاركة /d/:id تعيد HTML بلا <script> مع index, follow و/sitemap.xml يشملها` | `server/test/smoke.test.js:23092` |
 | `دمج ديوان مكرر عبر POST /api/admin/diwans/:id/merge ينقل المناسبات والأسماء البديلة` | `server/test/smoke.test.js:23106` |
+| `بطاقة الديوان المزخرفة PNG وترتيب العائلات الأكثر تفاعلاً ومجلس الديوان الكامل (v2)` | `server/test/smoke.test.js:23139` |
 | `web/index.html + config.js + api.js + app.js load together in a jsdom document with no source change` | `server/test/web-dom.test.js:1006` |
 | `switchTab('tabAdd') actually builds the publish form — dynamicFormFields stops being empty` | `server/test/web-dom.test.js:1038` |
 | `the publish form carries a «سهرة الشباب» field for a type that defines one` | `server/test/web-dom.test.js:1058` |
@@ -1491,4 +1492,4 @@
 | `usableCategoryIcon يرفض النصوص العربية واللاتينية ويقتصر على أول إيموجي عند تكدّسها` | `server/test/web-dom.test.js:22212` |
 | `البحث يخفي أقسام الاكتشاف العشرة في #tabHome ويعيدها عند المسح، وعلى الهاتف لا يُغطّي fixed التحديثات` | `server/test/web-dom.test.js:22230` |
 | `مدخل «العائلات» أول الاختصارات السريعة ولا شريحة للدواوين في شريط الفلاتر العلوي، ويفتح قائمة الدواوين الأفقية وتفاصيل الديوان والمتابعة والتنويهات` | `server/test/web-dom.test.js:22265` |
-| `SEO: web/robots.txt يسمح بفهرسة صفحات الدواوين /d/ ومقروءات الـAPI العامة ويحظر الإدارة والمصادقة، وindex.html يعزّز اسم أعراسنا` | `server/test/web-dom.test.js:22443` |
+| `SEO: web/robots.txt يسمح بفهرسة صفحات الدواوين /d/ ومقروءات الـAPI العامة ويحظر الإدارة والمصادقة، وindex.html يعزّز اسم أعراسنا` | `server/test/web-dom.test.js:22536` |

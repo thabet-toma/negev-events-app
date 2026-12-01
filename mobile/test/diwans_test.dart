@@ -37,6 +37,12 @@ NegevApi _diwansMockApi({
           'albums_count': 1,
           'followers_count': 33,
           'active_notices_count': 1,
+          'posts_count': 1,
+          'engagement_score': 62,
+          'engagement_rank': 1,
+          'is_most_active': true,
+          'theme_index': 2,
+          'card_image_url': '/api/diwans/12/card.png',
           'is_followed': false,
           'can_manage_notices': canManageNotices,
         },
@@ -109,6 +115,29 @@ NegevApi _diwansMockApi({
               'totalPages': 1,
             },
             'albums': [],
+            'posts': [
+              {
+                'id': 50,
+                'diwan_id': 12,
+                'user_id': 3,
+                'author_name': 'أبو خالد',
+                'category': 'congrats',
+                'body': 'مبارك لأبناء العائلة دوام المسرات',
+                'is_pinned': true,
+                'comments_count': 2,
+                'reactions': {'heart': 4, 'dua': 1},
+                'total_reactions': 5,
+                'my_reaction': null,
+                'can_pin': true,
+                'can_delete': true,
+              },
+            ],
+            'posts_pagination': {
+              'page': 1,
+              'limit': 20,
+              'total': 1,
+              'totalPages': 1,
+            },
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
@@ -135,6 +164,12 @@ void main() {
       'total_events_count': 9,
       'albums_count': 2,
       'followers_count': 40,
+      'posts_count': 5,
+      'engagement_score': 85,
+      'engagement_rank': 1,
+      'is_most_active': true,
+      'theme_index': 3,
+      'card_image_url': '/api/diwans/7/card.png',
       'is_followed': true,
       'can_manage_notices': true,
     });
@@ -142,6 +177,26 @@ void main() {
     expect(summary.name, 'ديوان آل رجال');
     expect(summary.isFollowed, isTrue);
     expect(summary.canManageNotices, isTrue);
+    expect(summary.isMostActive, isTrue);
+    expect(summary.engagementRank, 1);
+    expect(summary.engagementScore, 85);
+    expect(summary.postsCount, 5);
+
+    final post = DiwanPost.fromJson({
+      'id': 9,
+      'diwan_id': 7,
+      'user_id': 2,
+      'author_name': 'أبو خالد',
+      'category': 'gathering',
+      'body': 'فنجان قهوة في الديوان',
+      'comments_count': 3,
+      'reactions': {'coffee': 6},
+      'total_reactions': 6,
+      'my_reaction': 'coffee',
+    });
+    expect(post.category, 'gathering');
+    expect(post.reactions['coffee'], 6);
+    expect(post.myReaction, 'coffee');
 
     final event = Event.fromJson({
       'id': 10,
@@ -176,7 +231,7 @@ void main() {
     expect(find.text('آل'), findsNWidgets(2));
   });
 
-  testWidgets('DiwansScreen يعرض بطاقات أفقية بعرض السطر ويفتح تفاصيل الديوان',
+  testWidgets('DiwansScreen يعرض بطاقة الديوان المزخرفة وشارة الأكثر تفاعلاً وأزرار الترتيب ويفتح تفاصيل الديوان ومجلسه',
       (tester) async {
     final api = _diwansMockApi();
     await tester.pumpWidget(
@@ -193,17 +248,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('دواوين العائلات'), findsOneWidget);
+    expect(find.byKey(const Key('diwans_sort_engagement')), findsOneWidget);
+    expect(find.byKey(const Key('diwans_sort_upcoming')), findsOneWidget);
+    expect(find.byKey(const Key('diwans_sort_followers')), findsOneWidget);
+    expect(find.byType(DiwanPosterCard), findsOneWidget);
     expect(find.byKey(const Key('diwan_row_12')), findsOneWidget);
     expect(find.text('ديوان آل رجال'), findsOneWidget);
+    expect(find.text('🏆 العائلة الأكثر تفاعلاً'), findsOneWidget);
     expect(find.byKey(const Key('diwan_row_follow_12')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('diwan_row_12')));
     await tester.pumpAndSettle();
 
     expect(find.byType(DiwanDetailScreen), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('استقبال التهاني'),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('استقبال التهاني'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('diwan_tab_0')),
+      160,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.byKey(const Key('diwan_tab_0')), findsOneWidget);
     expect(find.byKey(const Key('diwan_tab_1')), findsOneWidget);
     expect(find.byKey(const Key('diwan_tab_2')), findsOneWidget);
+    expect(find.byKey(const Key('diwan_tab_3')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('مبارك لأبناء العائلة دوام المسرات'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.byKey(const Key('diwan_majlis_compose_btn')), findsOneWidget);
+    expect(find.text('مبارك لأبناء العائلة دوام المسرات'), findsOneWidget);
   });
 }

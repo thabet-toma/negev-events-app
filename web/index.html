@@ -123,7 +123,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- App Styles -->
-  <link rel="stylesheet" href="styles.css?v=2.9.4">
+  <link rel="stylesheet" href="styles.css?v=2.9.5">
 </head>
 <body>
 
@@ -2682,6 +2682,11 @@
               <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>متابَعاتي</span>
             </button>
           </div>
+          <div id="diwansSortBar" class="diwans-sort-bar" role="group" aria-label="ترتيب العائلات">
+            <button type="button" class="diwans-sort-chip is-active" data-sort="engagement" onclick="setDiwansSort('engagement')" aria-pressed="true">🏆 الأكثر تفاعلاً</button>
+            <button type="button" class="diwans-sort-chip" data-sort="upcoming" onclick="setDiwansSort('upcoming')" aria-pressed="false">📅 مناسبات قادمة</button>
+            <button type="button" class="diwans-sort-chip" data-sort="followers" onclick="setDiwansSort('followers')" aria-pressed="false">👥 الأكثر متابعة</button>
+          </div>
         </div>
         <div id="diwansList" class="diwans-list"></div>
         <div id="diwansLoadMoreWrap" class="diwans-load-more-wrap" hidden>
@@ -2707,7 +2712,8 @@
         </form>
 
         <div class="diwan-tabs" role="tablist" aria-label="أقسام الديوان">
-          <button type="button" class="diwan-tab-btn is-active" id="diwanTabUpcoming" onclick="switchDiwanTab('upcoming')" role="tab" aria-selected="true">المناسبات القادمة</button>
+          <button type="button" class="diwan-tab-btn is-active" id="diwanTabPosts" onclick="switchDiwanTab('posts')" role="tab" aria-selected="true">مجلس الديوان</button>
+          <button type="button" class="diwan-tab-btn" id="diwanTabUpcoming" onclick="switchDiwanTab('upcoming')" role="tab" aria-selected="false">المناسبات القادمة</button>
           <button type="button" class="diwan-tab-btn" id="diwanTabAll" onclick="switchDiwanTab('all')" role="tab" aria-selected="false">كل المناسبات والأرشيف</button>
           <button type="button" class="diwan-tab-btn" id="diwanTabAlbums" onclick="switchDiwanTab('albums')" role="tab" aria-selected="false">ألبومات العائلة</button>
         </div>
@@ -2798,6 +2804,6 @@
   <script src="config.js?v=2.5.2"></script>
   <script src="api.js?v=2.5.2"></script>
   <script src="occasionForm.js?v=2.5.2"></script>
-  <script src="app.js?v=2.9.4"></script>
+  <script src="app.js?v=2.9.5"></script>
 </body>
 </html>

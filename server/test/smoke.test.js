@@ -23135,6 +23135,106 @@ async function run() {
         const afterEv = await api('GET', `/api/events/${evExtraId}`);
         assert.strictEqual(afterEv.body.event.diwan_id, diwanId, 'merged event now points to target diwan');
       });
+
+      await test('بطاقة الديوان المزخرفة PNG وترتيب العائلات الأكثر تفاعلاً ومجلس الديوان الكامل (v2)', async () => {
+        // 1) بطاقة PNG المزخرفة من الخادم
+        const cardRes = await fetch(`${baseUrl}/api/diwans/${diwanId}/card.png`);
+        assert.strictEqual(cardRes.status, 200);
+        assert.ok((cardRes.headers.get('content-type') || '').includes('image/png'));
+        const cardBuf = Buffer.from(await cardRes.arrayBuffer());
+        assert.strictEqual(cardBuf.subarray(0, 4).toString('hex'), '89504e47', 'valid PNG magic header');
+
+        // 2) رفض نشر في المجلس بلا مصادقة
+        const guestPost = await api('POST', `/api/diwans/${diwanId}/posts`, {
+          body: { category: 'congrats', body: 'غير مصرح' }
+        });
+        assert.strictEqual(guestPost.status, 401);
+
+        // 3) إنشاء منشور في مجلس الديوان + تفاعل + تعليق + تثبيت + حذف
+        const createPostRes = await api('POST', `/api/diwans/${diwanId}/posts`, {
+          token: userToken,
+          body: { category: 'congrats', body: `مبارك للعائلة الكريمة ${suffix}` }
+        });
+        assert.strictEqual(createPostRes.status, 201);
+        const postId = createPostRes.body.post.id;
+        assert.ok(postId > 0);
+        assert.strictEqual(createPostRes.body.post.category, 'congrats');
+
+        // غير المسؤول يتلقى 404 عند محاولة التثبيت
+        const unauthPin = await api('PATCH', `/api/diwans/${diwanId}/posts/${postId}/pin`, {
+          token: userToken,
+          body: { is_pinned: true }
+        });
+        assert.strictEqual(unauthPin.status, 404);
+
+        // مسؤول الديوان يثبّت المشاركة
+        const pinRes = await api('PATCH', `/api/diwans/${diwanId}/posts/${postId}/pin`, {
+          token: managerUser.token,
+          body: { is_pinned: true }
+        });
+        assert.strictEqual(pinRes.status, 200);
+        assert.strictEqual(pinRes.body.post.is_pinned, true);
+
+        // تفاعل ثم إلغاء بالتبديل
+        const reactOn = await api('PUT', `/api/diwans/${diwanId}/posts/${postId}/react`, {
+          token: userToken,
+          body: { reaction_type: 'heart' }
+        });
+        assert.strictEqual(reactOn.status, 200);
+        assert.strictEqual(reactOn.body.my_reaction, 'heart');
+        assert.strictEqual(reactOn.body.reactions.heart, 1);
+
+        const reactOff = await api('PUT', `/api/diwans/${diwanId}/posts/${postId}/react`, {
+          token: userToken,
+          body: { reaction_type: 'heart' }
+        });
+        assert.strictEqual(reactOff.status, 200);
+        assert.strictEqual(reactOff.body.my_reaction, null);
+        assert.strictEqual(reactOff.body.reactions.heart, 0);
+
+        // إضافة تعليق ثم قراءته ثم حذفه
+        const commentRes = await api('POST', `/api/diwans/${diwanId}/posts/${postId}/comments`, {
+          token: userToken,
+          body: { body: `تعليق مباركة ${suffix}` }
+        });
+        assert.strictEqual(commentRes.status, 201);
+        const commentId = commentRes.body.comment.id;
+
+        const listCommentsRes = await api('GET', `/api/diwans/${diwanId}/posts/${postId}/comments`);
+        assert.strictEqual(listCommentsRes.status, 200);
+        assert.ok(listCommentsRes.body.comments.some(c => c.id === commentId));
+
+        // مستخدم آخر يتلقى 404 على حذف تعليق لا يملكه وليس مسؤول الديوان (لا نحذفه بمستخدم عادي، manager يستطيع، نتحقق أولاً بحذف صاحب التعليق)
+        const delCommentRes = await api('DELETE', `/api/diwans/${diwanId}/posts/${postId}/comments/${commentId}`, {
+          token: userToken
+        });
+        assert.strictEqual(delCommentRes.status, 200);
+
+        // 4) الترتيب بالتفاعل وإرجاع حقول التفاعل والرتبة
+        const rankedList = await api('GET', '/api/diwans?all_regions=1&sort=engagement&limit=30');
+        assert.strictEqual(rankedList.status, 200);
+        const topItem = rankedList.body.diwans[0];
+        assert.ok(topItem, 'at least one diwan returned');
+        if (topItem.engagement_score > 0) {
+          assert.strictEqual(topItem.engagement_rank, 1);
+          assert.strictEqual(topItem.is_most_active, true);
+        }
+        const ourItem = rankedList.body.diwans.find(d => d.id === diwanId);
+        assert.ok(ourItem, 'our diwan appears in engagement list');
+        assert.ok(ourItem.engagement_score >= 3, 'diwan reflects engagement score');
+        assert.ok(ourItem.card_image_url && ourItem.card_image_url.includes(`/api/diwans/${diwanId}/card.png`));
+
+        // 5) تفاصيل الديوان تُرجع مشاركات المجلس، وصاحب المشاركة يحذفها
+        const detailWithPosts = await api('GET', `/api/diwans/${diwanId}?tab=upcoming`);
+        assert.strictEqual(detailWithPosts.status, 200);
+        assert.ok(Array.isArray(detailWithPosts.body.posts));
+        assert.ok(detailWithPosts.body.posts.some(p => p.id === postId));
+
+        const delPostRes = await api('DELETE', `/api/diwans/${diwanId}/posts/${postId}`, {
+          token: userToken
+        });
+        assert.strictEqual(delPostRes.status, 200);
+      });
     } finally {
       if (createdEventIds.length) {
         await db.execute(

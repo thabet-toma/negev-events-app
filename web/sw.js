@@ -71,8 +71,11 @@
  *
  * و`197.0` لإضافة خاصية «دواوين العائلات» (web/index.html وweb/styles.css
  * وweb/app.js) — شاشة العائلات والديوان الواحد والأزرار السريعة.
+ *
+ * و`198.0` لتحديث دواوين العائلات v2 (بطاقات الدعوة المزخرفة لكل عائلة،
+ * ترتيب العائلات الأكثر تفاعلاً، وتبويب «مجلس الديوان» التفاعلي).
  */
-const CACHE_VERSION = '197.0';
+const CACHE_VERSION = '198.0';
 const CACHE_PREFIX = 'aarasna-shell-';
 const SHELL_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

@@ -4,7 +4,9 @@ const express = require('express');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const diwans = require('../services/diwans.service');
+const diwanCard = require('../services/diwanCard.service');
 const notifications = require('../services/notifications.service');
+const { DIWAN_POST_CATEGORIES, DIWAN_POST_REACTION_TYPES } = require('../constants');
 const { announceNotification } = require('../realtime/announce');
 const {
   authenticate,
@@ -51,6 +53,8 @@ router.get('/diwans', optionalAuthenticate, asyncHandler(async (req, res) => {
   const followedOnly = parseFlag(req.query.followed_only);
   const town = cleanString(req.query.town, 100);
   const search = cleanString(req.query.search, 120);
+  const rawSort = cleanString(req.query.sort, 20);
+  const sort = ['engagement', 'upcoming', 'followers'].includes(rawSort) ? rawSort : 'engagement';
   const page = parsePage(req.query.page, 1);
   const limit = parseLimit(req.query.limit, 30, 100);
 
@@ -60,6 +64,7 @@ router.get('/diwans', optionalAuthenticate, asyncHandler(async (req, res) => {
     regionId,
     allRegions,
     followedOnly,
+    sort,
     user: req.user || null,
     page,
     limit
@@ -71,6 +76,16 @@ router.get('/diwans', optionalAuthenticate, asyncHandler(async (req, res) => {
 router.get('/diwans/managed', authenticate, asyncHandler(async (req, res) => {
   const list = await diwans.listMyManagedDiwans(req.user.id);
   res.json({ success: true, diwans: list });
+}));
+
+router.get('/diwans/:id/card.png', asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const diwan = await diwans.getDiwanForCard(diwanId);
+  if (!diwan) throw ApiError.notFound('الديوان غير موجود');
+  const png = await diwanCard.getOrRenderDiwanCard(diwan);
+  res.set('Content-Type', 'image/png');
+  res.set('Cache-Control', 'public, max-age=1800');
+  res.send(png);
 }));
 
 router.get('/diwans/:id', optionalAuthenticate, asyncHandler(async (req, res) => {
@@ -156,6 +171,121 @@ router.delete('/diwans/:id/notices/:noticeId', authenticate, asyncHandler(async 
   const noticeId = parseId(req.params.noticeId, 'معرّف التنويه');
   await diwans.deleteNotice(diwanId, noticeId, req.user);
   res.json({ success: true, message: 'تم حذف التنويه' });
+}));
+
+// --- مجلس الديوان (المشاركات والتفاعلات والتعليقات) ----------------
+
+router.get('/diwans/:id/posts', optionalAuthenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const rawCategory = cleanString(req.query.category, 20);
+  let category = null;
+  if (rawCategory) {
+    if (!DIWAN_POST_CATEGORIES.includes(rawCategory)) {
+      throw ApiError.badRequest('تصنيف المشاركة غير صالح');
+    }
+    category = rawCategory;
+  }
+  const page = parsePage(req.query.page, 1);
+  const limit = parseLimit(req.query.limit, 20, 50);
+
+  const result = await diwans.listDiwanPosts(diwanId, {
+    category,
+    page,
+    limit,
+    user: req.user || null
+  });
+  res.json({ success: true, ...result });
+}));
+
+router.post('/diwans/:id/posts', authenticate, upload.single('image'), verifyMedia, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const body = cleanString(req.body?.body, 1500);
+  if (!body) throw ApiError.badRequest('نص المشاركة مطلوب');
+  const rawCategory = cleanString(req.body?.category, 20) || 'general';
+  if (!DIWAN_POST_CATEGORIES.includes(rawCategory)) {
+    throw ApiError.badRequest('تصنيف المشاركة غير صالح');
+  }
+
+  const result = await diwans.createDiwanPost(diwanId, req.user, {
+    category: rawCategory,
+    body,
+    file: req.file || null
+  });
+  res.status(201).json({
+    success: true,
+    message: 'تم نشر المشاركة في مجلس الديوان',
+    post: result.post
+  });
+}));
+
+router.put('/diwans/:id/posts/:postId/react', authenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  requireFields(req.body || {}, ['reaction_type']);
+  const reactionType = cleanString(req.body.reaction_type, 20);
+  if (!DIWAN_POST_REACTION_TYPES.includes(reactionType)) {
+    throw ApiError.badRequest('نوع التفاعل غير صالح');
+  }
+  const result = await diwans.toggleDiwanPostReaction(diwanId, postId, req.user.id, reactionType);
+  res.json({ success: true, ...result });
+}));
+
+router.get('/diwans/:id/posts/:postId/comments', optionalAuthenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  const comments = await diwans.listDiwanPostComments(diwanId, postId, { user: req.user || null });
+  res.json({ success: true, comments });
+}));
+
+router.post('/diwans/:id/posts/:postId/comments', authenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  requireFields(req.body || {}, ['body']);
+  const body = cleanString(req.body.body, 500);
+  if (!body) throw ApiError.badRequest('نص التعليق مطلوب');
+  const comment = await diwans.createDiwanPostComment(diwanId, postId, req.user, body);
+  res.status(201).json({ success: true, message: 'تمت إضافة التعليق', comment });
+}));
+
+router.delete('/diwans/:id/posts/:postId/comments/:commentId', authenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  const commentId = parseId(req.params.commentId, 'معرّف التعليق');
+  await diwans.deleteDiwanPostComment(diwanId, postId, commentId, req.user);
+  res.json({ success: true, message: 'تم حذف التعليق' });
+}));
+
+router.patch('/diwans/:id/posts/:postId/pin', authenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  const isPinned = req.body?.is_pinned === undefined ? true : parseFlag(req.body.is_pinned);
+  const post = await diwans.toggleDiwanPostPin(diwanId, postId, req.user, isPinned);
+  res.json({
+    success: true,
+    message: post.is_pinned ? 'تم تثبيت المشاركة في المجلس' : 'تم إلغاء تثبيت المشاركة',
+    post
+  });
+}));
+
+router.delete('/diwans/:id/posts/:postId', authenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  await diwans.deleteDiwanPost(diwanId, postId, req.user);
+  res.json({ success: true, message: 'تم حذف المشاركة' });
+}));
+
+router.post('/diwans/:id/posts/:postId/report', authenticate, asyncHandler(async (req, res) => {
+  const diwanId = parseId(req.params.id, 'معرّف الديوان');
+  const postId = parseId(req.params.postId, 'معرّف المشاركة');
+  const reason = cleanString(req.body?.reason, 200) || null;
+  const result = await diwans.reportDiwanPost(diwanId, postId, req.user.id, reason);
+  res.json({
+    success: true,
+    message: result.hidden
+      ? 'تم إخفاء المشاركة مؤقتاً بعد تعدد البلاغات'
+      : 'تم استلام البلاغ وسيتم مراجعته',
+    ...result
+  });
 }));
 
 // --- مسارات الإدارة ---------------------------------------------------

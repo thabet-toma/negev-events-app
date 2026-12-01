@@ -320,6 +320,64 @@ CREATE TABLE IF NOT EXISTS diwan_notices (
   CONSTRAINT fk_diwan_notices_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS diwan_posts (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  diwan_id      INT UNSIGNED NOT NULL,
+  user_id       INT UNSIGNED DEFAULT NULL,
+  category      ENUM('congrats','gathering','memory','dua','general') NOT NULL DEFAULT 'general',
+  body          TEXT         NOT NULL,
+  image_url     VARCHAR(500) DEFAULT NULL,
+  is_pinned     TINYINT(1)   NOT NULL DEFAULT 0,
+  status        ENUM('approved','hidden') NOT NULL DEFAULT 'approved',
+  reports_count INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_diwan_posts_feed (diwan_id, status, is_pinned, created_at),
+  KEY idx_diwan_posts_user (user_id),
+  CONSTRAINT fk_diwan_posts_diwan FOREIGN KEY (diwan_id) REFERENCES diwans(id) ON DELETE CASCADE,
+  CONSTRAINT fk_diwan_posts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS diwan_post_reactions (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  post_id       INT UNSIGNED NOT NULL,
+  user_id       INT UNSIGNED NOT NULL,
+  reaction_type ENUM('heart','dua','clap','coffee') NOT NULL DEFAULT 'heart',
+  created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_diwan_post_react (post_id, user_id),
+  KEY idx_diwan_post_react_user (user_id),
+  CONSTRAINT fk_diwan_post_react_post FOREIGN KEY (post_id) REFERENCES diwan_posts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_diwan_post_react_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS diwan_post_comments (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  post_id    INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED DEFAULT NULL,
+  body       VARCHAR(1000) NOT NULL,
+  status     ENUM('approved','hidden') NOT NULL DEFAULT 'approved',
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_diwan_post_comments_post (post_id, status, created_at),
+  KEY idx_diwan_post_comments_user (user_id),
+  CONSTRAINT fk_diwan_post_comment_post FOREIGN KEY (post_id) REFERENCES diwan_posts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_diwan_post_comment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS diwan_post_reports (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  post_id    INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  reason     VARCHAR(255) DEFAULT NULL,
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_diwan_post_report (post_id, user_id),
+  CONSTRAINT fk_diwan_post_report_post FOREIGN KEY (post_id) REFERENCES diwan_posts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_diwan_post_report_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS events (
   id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
   title            VARCHAR(255) NOT NULL,

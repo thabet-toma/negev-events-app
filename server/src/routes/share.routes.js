@@ -2262,7 +2262,9 @@ function renderDiwanPage({ diwan, notices = [], events: diwanEvents = [] }) {
     counts
   ].filter(Boolean).join(' · ');
   const pageTitle = `${heading}${diwan.town ? ` — ${diwan.town}` : ''} | أعراسنا`;
-  const ogImage = diwan.cover_url || `${siteRootUrl}/icons/icon-512.png`;
+  const rawCardUrl = diwan.cover_url || diwan.card_image_url || `/api/diwans/${diwan.id}/card.png`;
+  const cardImgUrl = /^https?:\/\//i.test(rawCardUrl) ? rawCardUrl : `${siteRootUrl}${rawCardUrl}`;
+  const ogImage = cardImgUrl;
 
   const noticesHtml = notices.length
     ? `<section class="box">
@@ -2332,12 +2334,17 @@ function renderDiwanPage({ diwan, notices = [], events: diwanEvents = [] }) {
 <body>
   <main>
     <div class="brand"><span>أعراسنا · دواوين العائلات</span><a href="${escapeHtml(siteRootUrl)}">الموقع</a></div>
-    <section class="hero">
-      ${diwan.cover_url
-        ? `<img class="hero-cover" src="${escapeHtml(diwan.cover_url)}" alt="${escapeHtml(heading)}">`
-        : diwanEmblemSvg(76)}
-      <div>
-        <h1>${escapeHtml(heading)}</h1>
+    <section class="hero" style="display:block;padding:0;overflow:hidden;border-radius:18px;border:1px solid #d4af3744;">
+      <div style="position:relative;width:100%;aspect-ratio:16/10;background:#101c30;overflow:hidden;">
+        <img src="${escapeHtml(cardImgUrl)}" alt="${escapeHtml(heading)}" style="width:100%;height:100%;object-fit:cover;display:block;">
+        ${diwan.is_most_active
+          ? '<span style="position:absolute;top:12px;right:12px;background:linear-gradient(135deg,#f5d26b,#d4a026);color:#14213d;font-weight:800;font-size:13px;padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);">🏆 العائلة الأكثر تفاعلاً</span>'
+          : (diwan.engagement_rank && diwan.engagement_rank <= 3
+            ? `<span style="position:absolute;top:12px;right:12px;background:rgba(16,28,48,.88);border:1px solid #d4af37;color:#f5d26b;font-weight:700;font-size:12px;padding:5px 11px;border-radius:999px;">🔥 #${diwan.engagement_rank} الأكثر تفاعلاً</span>`
+            : '')}
+      </div>
+      <div style="padding:14px 16px;">
+        <h1 style="margin:0 0 4px;">${escapeHtml(heading)}</h1>
         ${placeParts.length ? `<p class="place">${escapeHtml(placeParts.join(' · '))}</p>` : ''}
         ${counts ? `<p class="stats">${escapeHtml(counts)}</p>` : ''}
       </div>

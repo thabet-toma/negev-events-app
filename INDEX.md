@@ -12,9 +12,9 @@
 
 | الوحدة | الملفات | الأسطر |
 |---|---|---|
-| `server/src` | 87 | 31836 |
-| `web` | 8 | 25078 |
-| `mobile/lib` | 79 | 41898 |
+| `server/src` | 88 | 32747 |
+| `web` | 8 | 25488 |
+| `mobile/lib` | 79 | 43411 |
 
 ### توزيع `server/src`
 
@@ -22,14 +22,14 @@
 |---|---|---|
 | `app.js` | 1 | 144 |
 | `config/` | 1 | 159 |
-| `constants.js` | 1 | 399 |
-| `db/` | 4 | 3319 |
+| `constants.js` | 1 | 406 |
+| `db/` | 4 | 3395 |
 | `jobs/` | 1 | 357 |
 | `middleware/` | 6 | 844 |
 | `privacyNotice.js` | 1 | 125 |
 | `realtime/` | 2 | 85 |
-| `routes/` | 27 | 7682 |
-| `services/` | 31 | 17806 |
+| `routes/` | 27 | 7806 |
+| `services/` | 32 | 18510 |
 | `utils/` | 12 | 916 |
 
 ### ملفات `web/*.js`
@@ -38,11 +38,11 @@
 |---|---|
 | `admin.js` | 8956 |
 | `api.js` | 137 |
-| `app.js` | 15092 |
+| `app.js` | 15499 |
 | `config.js` | 32 |
 | `occasionForm.js` | 361 |
 | `serve.js` | 149 |
-| `sw.js` | 259 |
+| `sw.js` | 262 |
 | `theme-boot.js` | 92 |
 
 `web/` كله HTML وCSS بلا خطوة بناء؛ `web/serve.js` خادم الملفات الثابتة المحلي وحده.
@@ -51,21 +51,21 @@
 
 | المجلد/الملف | الملفات | الأسطر |
 |---|---|---|
-| `api/` | 2 | 2769 |
+| `api/` | 2 | 2899 |
 | `config.dart` | 1 | 69 |
 | `main.dart` | 1 | 289 |
-| `models/` | 14 | 3630 |
-| `screens/` | 25 | 27154 |
+| `models/` | 14 | 3806 |
+| `screens/` | 25 | 28036 |
 | `state/` | 19 | 1901 |
 | `theme.dart` | 1 | 296 |
-| `widgets/` | 16 | 5790 |
+| `widgets/` | 16 | 6115 |
 
 ## ٢. المهمة ← الملفات
 
 | المهمة | ابدأ من |
 |---|---|
 | إضافة نقطة API | `server/src/routes/index.js:59` للتركيب، ثم `server/src/routes/<المجال>.routes.js` — مثل `server/src/routes/events.routes.js:99` — والخدمة `server/src/services/events.service.js` |
-| تغيير حقل أو جدول | `server/src/db/schema.sql` (للتنصيبات الجديدة) + خطوة جديدة في `server/src/db/dataMigrations.js` — آخر خطوة اليوم `server/src/db/dataMigrations.js:2968` |
+| تغيير حقل أو جدول | `server/src/db/schema.sql` (للتنصيبات الجديدة) + خطوة جديدة في `server/src/db/dataMigrations.js` — آخر خطوة اليوم `server/src/db/dataMigrations.js:3114` |
 | رفع صورة أو وسيط | `server/src/middleware/upload.js:167` · `server/src/services/cloudinary.service.js:194` |
 | الصلاحيات والمصادقة | `server/src/middleware/auth.js:47` · `server/src/routes/admin.routes.js:26` |
 | بثّ لحظي (Socket.IO) | `server/src/realtime/index.js:27` · `server/src/routes/admin.routes.js:130` |
@@ -74,7 +74,7 @@
 
 قاعدة الطبقات: المسار يتحقق والخدمة تستعلم — لا SQL خارج `server/src/services/`، ولا `req`/`res` داخلها.
 
-## ٣. نقاط API — 262
+## ٣. نقاط API — 272
 
 المسار الكامل = جذر التركيب في `server/src/app.js` + تركيب الراوتر في `server/src/routes/index.js` + المسار داخل الملف.
 راوترات `share.routes.js` تُركَّب على الجذور `/e` `/p` `/a` `/person` `/live` `/v` مباشرةً في `server/src/app.js`، لا تحت `/api`.
@@ -105,13 +105,13 @@
 | GET | `/api/admin/analytics/users/:userId` | `requireSuperAdmin` | `server/src/routes/analytics.routes.js:132` |
 | POST | `/api/admin/broadcast` | `requireAdmin` | `server/src/routes/admin.routes.js:320` |
 | GET | `/api/admin/comments` | `requireAdmin` | `server/src/routes/admin.routes.js:221` |
-| GET | `/api/admin/diwans` | `requireAdmin` | `server/src/routes/diwans.routes.js:165` |
-| POST | `/api/admin/diwans` | `requireAdmin` | `server/src/routes/diwans.routes.js:174` |
-| DELETE | `/api/admin/diwans/:id` | `requireSuperAdmin`, `requireAdmin` | `server/src/routes/diwans.routes.js:249` |
-| PATCH | `/api/admin/diwans/:id` | `requireAdmin` | `server/src/routes/diwans.routes.js:203` |
-| POST | `/api/admin/diwans/:id/cover` | `requireAdmin` | `server/src/routes/diwans.routes.js:222` |
-| PATCH | `/api/admin/diwans/:id/manager` | `requireSuperAdmin`, `requireAdmin` | `server/src/routes/diwans.routes.js:229` |
-| POST | `/api/admin/diwans/:id/merge` | `requireSuperAdmin`, `requireAdmin` | `server/src/routes/diwans.routes.js:242` |
+| GET | `/api/admin/diwans` | `requireAdmin` | `server/src/routes/diwans.routes.js:295` |
+| POST | `/api/admin/diwans` | `requireAdmin` | `server/src/routes/diwans.routes.js:304` |
+| DELETE | `/api/admin/diwans/:id` | `requireSuperAdmin`, `requireAdmin` | `server/src/routes/diwans.routes.js:379` |
+| PATCH | `/api/admin/diwans/:id` | `requireAdmin` | `server/src/routes/diwans.routes.js:333` |
+| POST | `/api/admin/diwans/:id/cover` | `requireAdmin` | `server/src/routes/diwans.routes.js:352` |
+| PATCH | `/api/admin/diwans/:id/manager` | `requireSuperAdmin`, `requireAdmin` | `server/src/routes/diwans.routes.js:359` |
+| POST | `/api/admin/diwans/:id/merge` | `requireSuperAdmin`, `requireAdmin` | `server/src/routes/diwans.routes.js:372` |
 | GET | `/api/admin/events` | `requireAdmin` | `server/src/routes/admin.routes.js:60` |
 | DELETE | `/api/admin/events/:id` | `requireAdmin` | `server/src/routes/admin.routes.js:168` |
 | GET | `/api/admin/events/:id/albums` | `requireAdmin` | `server/src/routes/albums.routes.js:197` |
@@ -218,14 +218,24 @@
 | GET | `/api/broadcasts/live` | `optionalAuthenticate` | `server/src/routes/broadcasts.routes.js:28` |
 | GET | `/api/card-templates` | — | `server/src/routes/cards.routes.js:168` |
 | POST | `/api/check-collision` | — | `server/src/routes/events.routes.js:1166` |
-| GET | `/api/diwans` | `optionalAuthenticate` | `server/src/routes/diwans.routes.js:48` |
-| GET | `/api/diwans/:id` | `optionalAuthenticate` | `server/src/routes/diwans.routes.js:76` |
-| DELETE | `/api/diwans/:id/follow` | `authenticate` | `server/src/routes/diwans.routes.js:102` |
-| POST | `/api/diwans/:id/follow` | `authenticate` | `server/src/routes/diwans.routes.js:96` |
-| POST | `/api/diwans/:id/notices` | `authenticate` | `server/src/routes/diwans.routes.js:108` |
-| DELETE | `/api/diwans/:id/notices/:noticeId` | `authenticate` | `server/src/routes/diwans.routes.js:154` |
-| PATCH | `/api/diwans/:id/notices/:noticeId` | `authenticate` | `server/src/routes/diwans.routes.js:133` |
-| GET | `/api/diwans/managed` | `authenticate` | `server/src/routes/diwans.routes.js:71` |
+| GET | `/api/diwans` | `optionalAuthenticate` | `server/src/routes/diwans.routes.js:50` |
+| GET | `/api/diwans/:id` | `optionalAuthenticate` | `server/src/routes/diwans.routes.js:91` |
+| GET | `/api/diwans/:id/card.png` | — | `server/src/routes/diwans.routes.js:81` |
+| DELETE | `/api/diwans/:id/follow` | `authenticate` | `server/src/routes/diwans.routes.js:117` |
+| POST | `/api/diwans/:id/follow` | `authenticate` | `server/src/routes/diwans.routes.js:111` |
+| POST | `/api/diwans/:id/notices` | `authenticate` | `server/src/routes/diwans.routes.js:123` |
+| DELETE | `/api/diwans/:id/notices/:noticeId` | `authenticate` | `server/src/routes/diwans.routes.js:169` |
+| PATCH | `/api/diwans/:id/notices/:noticeId` | `authenticate` | `server/src/routes/diwans.routes.js:148` |
+| GET | `/api/diwans/:id/posts` | `optionalAuthenticate` | `server/src/routes/diwans.routes.js:178` |
+| POST | `/api/diwans/:id/posts` | `authenticate` | `server/src/routes/diwans.routes.js:200` |
+| DELETE | `/api/diwans/:id/posts/:postId` | `authenticate` | `server/src/routes/diwans.routes.js:270` |
+| GET | `/api/diwans/:id/posts/:postId/comments` | `optionalAuthenticate` | `server/src/routes/diwans.routes.js:233` |
+| POST | `/api/diwans/:id/posts/:postId/comments` | `authenticate` | `server/src/routes/diwans.routes.js:240` |
+| DELETE | `/api/diwans/:id/posts/:postId/comments/:commentId` | `authenticate` | `server/src/routes/diwans.routes.js:250` |
+| PATCH | `/api/diwans/:id/posts/:postId/pin` | `authenticate` | `server/src/routes/diwans.routes.js:258` |
+| PUT | `/api/diwans/:id/posts/:postId/react` | `authenticate` | `server/src/routes/diwans.routes.js:221` |
+| POST | `/api/diwans/:id/posts/:postId/report` | `authenticate` | `server/src/routes/diwans.routes.js:277` |
+| GET | `/api/diwans/managed` | `authenticate` | `server/src/routes/diwans.routes.js:76` |
 | GET | `/api/events` | `optionalAuthenticate` | `server/src/routes/events.routes.js:99` |
 | POST | `/api/events` | `authenticate` | `server/src/routes/events.routes.js:352` |
 | GET | `/api/events/:id` | `optionalAuthenticate` | `server/src/routes/events.routes.js:290` |
@@ -323,7 +333,7 @@
 | GET | `/api/stories/entry-card` | — | `server/src/routes/stories.routes.js:64` |
 | GET | `/api/towns` | — | `server/src/routes/events.routes.js:168` |
 | GET | `/api/videos/:id` | — | `server/src/routes/albums.routes.js:97` |
-| GET | `/d/:id` | — | `server/src/routes/share.routes.js:2358` |
+| GET | `/d/:id` | — | `server/src/routes/share.routes.js:2365` |
 | GET | `/e/:id` | — | `server/src/routes/share.routes.js:1054` |
 | GET | `/e/:id/card.jpg` | — | `server/src/routes/share.routes.js:1393` |
 | GET | `/e/:id/download` | — | `server/src/routes/share.routes.js:1485` |
@@ -345,7 +355,7 @@
 | GET | `/v/:id` | — | `server/src/routes/share.routes.js:2169` |
 | GET | `/v/:id/card.jpg` | — | `server/src/routes/share.routes.js:2196` |
 
-## ٤. جدول قاعدة البيانات ← الخدمة — 60 جدولاً
+## ٤. جدول قاعدة البيانات ← الخدمة — 64 جدولاً
 
 الجدول من `server/src/db/schema.sql`، والخدمات التي يظهر اسمها في كودها (بحث لفظي بحدود الكلمة).
 
@@ -359,10 +369,14 @@
 | `broadcast_views` | `broadcasts.service.js`, `notifications.service.js` |
 | `broadcasts` | `broadcasts.service.js`, `liveHub.service.js`, `notifications.service.js`, `towns.service.js` |
 | `congratulation_reports` | `events.service.js` |
-| `congratulations` | `admin.service.js`, `auth.service.js`, `events.service.js` |
+| `congratulations` | `admin.service.js`, `auth.service.js`, `diwans.service.js`, `events.service.js` |
 | `diwan_aliases` | `diwans.service.js` |
 | `diwan_follows` | `diwans.service.js`, `notifications.service.js` |
 | `diwan_notices` | `diwans.service.js` |
+| `diwan_post_comments` | `diwans.service.js` |
+| `diwan_post_reactions` | `diwans.service.js` |
+| `diwan_post_reports` | `diwans.service.js` |
+| `diwan_posts` | `diwans.service.js` |
 | `diwans` | `cloudinary.service.js`, `diwans.service.js` |
 | `event_albums` | `adminScope.service.js`, `albums.service.js`, `diwans.service.js`, `people.service.js` |
 | `event_amendments` | `admin.service.js`, `events.service.js` |
@@ -372,8 +386,8 @@
 | `event_honorees` | `albums.service.js`, `events.service.js`, `facebook.service.js`, `people.service.js` |
 | `event_invites` | `events.service.js` |
 | `event_photos` | `adminScope.service.js`, `albums.service.js`, `diwans.service.js` |
-| `event_reminders` | `admin.service.js`, `events.service.js`, `notifications.service.js`, `stories.service.js` |
-| `event_rsvps` | `events.service.js` |
+| `event_reminders` | `admin.service.js`, `diwans.service.js`, `events.service.js`, `notifications.service.js`, `stories.service.js` |
+| `event_rsvps` | `diwans.service.js`, `events.service.js` |
 | `event_videos` | `albums.service.js`, `diwans.service.js` |
 | `events` | `activity.service.js`, `admin.service.js`, `adminScope.service.js`, `albums.service.js`, `analytics.service.js`, `auth.service.js`, `cloudinary.service.js`, `diwans.service.js`, `eventCards.service.js`, `events.service.js`, `facebook.service.js`, `notifications.service.js`, `occasionTypes.service.js`, `people.service.js`, `services.service.js`, `shareCard.service.js`, `stats.service.js`, `stories.service.js`, `towns.service.js`, `villages.service.js` |
 | `live_episodes` | `liveHub.service.js` |
@@ -394,7 +408,7 @@
 | `provider_reviews` | `services.service.js` |
 | `push_subscriptions` | `push.service.js` |
 | `quote_requests` | `notifications.service.js`, `services.service.js` |
-| `reactions` | `admin.service.js`, `events.service.js`, `occasionTypes.service.js` |
+| `reactions` | `admin.service.js`, `diwans.service.js`, `events.service.js`, `occasionTypes.service.js` |
 | `regions` | `adminScope.service.js`, `albums.service.js`, `analytics.service.js`, `diwans.service.js`, `events.service.js`, `notifications.service.js`, `push.service.js`, `services.service.js`, `stats.service.js`, `stories.service.js`, `towns.service.js` |
 | `service_categories` | `services.service.js` |
 | `service_category_attributes` | `services.service.js` |

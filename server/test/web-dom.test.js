@@ -22282,10 +22282,38 @@ async function run() {
       albums_count: 1,
       followers_count: 14,
       active_notices_count: 1,
+      posts_count: 1,
+      engagement_score: 48,
+      engagement_rank: 1,
+      is_most_active: true,
+      theme_index: 1,
+      card_image_url: '/api/diwans/41/card.png',
       is_followed: false,
       can_manage_notices: true
     };
     const postedNotices = [];
+    const majlisPosts = [
+      {
+        id: 88,
+        diwan_id: 41,
+        user_id: 1,
+        author_name: 'أبو خالد',
+        category: 'congrats',
+        body: 'مبارك لأبناء العم دوام الأفراح',
+        image_url: null,
+        is_pinned: false,
+        comments_count: 1,
+        reactions: { heart: 2, dua: 0, clap: 0, coffee: 0 },
+        total_reactions: 2,
+        my_reaction: null,
+        can_pin: true,
+        can_delete: true,
+        created_at: '2026-12-01T10:00:00Z'
+      }
+    ];
+    const postComments = [
+      { id: 301, post_id: 88, user_id: 2, author_name: 'سعيد', body: 'الله يبارك فيكم', can_delete: true }
+    ];
     let followCalls = 0;
 
     const dom = buildEnv({
@@ -22340,6 +22368,55 @@ async function run() {
               }
             };
           }
+          if (u.includes('/api/diwans/41/posts/88/react') && (init.method || '').toUpperCase() === 'PUT') {
+            const payload = JSON.parse(init.body || '{}');
+            const rt = payload.reaction_type;
+            majlisPosts[0].my_reaction = majlisPosts[0].my_reaction === rt ? null : rt;
+            majlisPosts[0].reactions[rt] = majlisPosts[0].my_reaction ? (majlisPosts[0].reactions[rt] || 0) + 1 : Math.max(0, (majlisPosts[0].reactions[rt] || 1) - 1);
+            return jsonResponse({
+              success: true,
+              my_reaction: majlisPosts[0].my_reaction,
+              reactions: majlisPosts[0].reactions,
+              total_reactions: Object.values(majlisPosts[0].reactions).reduce((a, b) => a + b, 0)
+            });
+          }
+          if (u.includes('/api/diwans/41/posts/88/comments')) {
+            if ((init.method || 'GET').toUpperCase() === 'POST') {
+              const payload = JSON.parse(init.body || '{}');
+              const added = { id: 302, post_id: 88, user_id: 1, author_name: 'أنا', body: payload.body, can_delete: true };
+              postComments.push(added);
+              return jsonResponse({ success: true, comment: added }, 201);
+            }
+            return jsonResponse({ success: true, comments: postComments });
+          }
+          if (u.includes('/api/diwans/41/posts')) {
+            if ((init.method || 'GET').toUpperCase() === 'POST') {
+              const newPost = {
+                id: 89,
+                diwan_id: 41,
+                user_id: 1,
+                author_name: 'مستخدم اختبار',
+                category: 'congrats',
+                body: 'تهنئة جديدة من الويب',
+                image_url: null,
+                is_pinned: false,
+                comments_count: 0,
+                reactions: { heart: 0, dua: 0, clap: 0, coffee: 0 },
+                total_reactions: 0,
+                my_reaction: null,
+                can_pin: true,
+                can_delete: true,
+                created_at: '2026-12-01T11:00:00Z'
+              };
+              majlisPosts.unshift(newPost);
+              return jsonResponse({ success: true, post: newPost }, 201);
+            }
+            return jsonResponse({
+              success: true,
+              posts: majlisPosts,
+              pagination: { page: 1, limit: 20, total: majlisPosts.length, totalPages: 1 }
+            });
+          }
           if (u.match(/\/api\/diwans\/41(\?|$)/)) {
             return {
               ok: true,
@@ -22371,7 +22448,9 @@ async function run() {
                   events_pagination: { page: 1, limit: 30, total: 1, totalPages: 1 },
                   albums: [
                     { id: 77, title: 'ألبوم فرح آل رجال', town: 'رهط', photo_count: 12, video_count: 0 }
-                  ]
+                  ],
+                  posts: majlisPosts,
+                  posts_pagination: { page: 1, limit: 20, total: majlisPosts.length, totalPages: 1 }
                 };
               }
             };
@@ -22400,20 +22479,34 @@ async function run() {
     const chipsText = doc.querySelector('#tabHome .filter-chips-row').textContent;
     assert.ok(!chipsText.includes('العائلات') && !chipsText.includes('دواوين'), 'no diwans chip in top filter bar');
 
-    // 2) النقر على زر «العائلات» الأول في الاختصارات يفتح #diwansScreen ويعرض البطاقة الأفقية وشعار قوس الديوان (آل).
+    // 2) النقر على زر «العائلات» الأول في الاختصارات يفتح #diwansScreen ويعرض البطاقة المزخرفة وشريط الترتيب وشارة الأكثر تفاعلاً.
     const quickBtn = doc.getElementById('homeQuickDiwansBtn');
     assert.ok(quickBtn && quickBtn.textContent.includes('العائلات'));
     quickBtn.click();
     const screen = doc.getElementById('diwansScreen');
     assert.strictEqual(screen.hidden, false);
+    assert.ok(doc.getElementById('diwansSortBar'), 'sort bar present');
     await waitFor(() => doc.querySelectorAll('#diwansList .diwan-row-card').length === 1);
     const card = doc.querySelector('#diwansList .diwan-row-card');
-    assert.ok(card.textContent.includes('ديوان آل رجال'));
-    assert.ok(card.innerHTML.includes('آل'), 'default emblem shows bold gold آل arch SVG');
+    assert.ok(card.querySelector('img.diwan-poster-img[src*="/card.png"]'), 'renders ornate diwan card.png');
+    assert.ok(card.textContent.includes('العائلة الأكثر تفاعلاً'), 'shows most active family badge');
 
-    // 3) فتح تفاصيل الديوان، متابعة، إضافة تنويه، والتبديل لتبويب الألبومات.
+    // 3) فتح تفاصيل الديوان: تبويب مجلس الديوان نشط افتراضياً، التفاعل والتعليق والنشر، المتابعة، التنويهات، والألبومات.
     card.click();
     await waitFor(() => doc.getElementById('diwanDetailView').hidden === false && doc.getElementById('diwanDetailHero').textContent.includes('ديوان آل رجال'));
+    assert.ok(doc.getElementById('diwanTabPosts').classList.contains('is-active'), 'majlis tab is active by default');
+    assert.ok(doc.getElementById('diwanDetailContent').textContent.includes('مبارك لأبناء العم دوام الأفراح'));
+
+    doc.querySelector('.diwan-react-btn').click();
+    await waitFor(() => doc.querySelector('.diwan-react-btn.is-active') !== null);
+
+    doc.querySelector('.diwan-comment-toggle').click();
+    await waitFor(() => doc.getElementById('diwanDetailContent').textContent.includes('الله يبارك فيكم'));
+
+    doc.getElementById('diwanPostBodyInput').value = 'تهنئة جديدة من الويب';
+    doc.querySelector('.diwan-majlis-composer').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+    await waitFor(() => doc.getElementById('diwanDetailContent').textContent.includes('تهنئة جديدة من الويب'));
+
     assert.ok(doc.getElementById('diwanNoticesSection').textContent.includes('بيان استقبال'));
 
     doc.querySelector('#diwanDetailHero .diwan-hero-btn').click();
