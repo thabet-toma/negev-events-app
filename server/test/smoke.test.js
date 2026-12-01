@@ -22991,6 +22991,167 @@ async function run() {
     assert.strictEqual(body.next, null, 'تاريخ ليس اليوم لا صلاة قادمة له');
   });
 
+  console.log('\nFamily Diwans & SEO /d/:id /sitemap.xml (2026-12)');
+  {
+    const suffix = Date.now();
+    const futureDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const clanSpelling1 = `آل ديواناختبار${suffix}`;
+    const clanSpelling2 = `ديوان عائلة ديواناختبار${suffix}`;
+    const extraClan = `آل دمجديوان${suffix}`;
+    const createdEventIds = [];
+    const createdDiwanIds = [];
+    const managerPhone = `059${String(suffix).slice(-7)}`;
+    const { insertId: managerId } = await db.execute(
+      `INSERT INTO users (phone_number, full_name, pin_code, role) VALUES (?, ?, 'x', 'user')`,
+      [managerPhone, `مسؤول ديوان ${suffix}`]
+    );
+    const managerUser = {
+      id: managerId,
+      token: signToken({ id: managerId, phone_number: managerPhone, full_name: `مسؤول ديوان ${suffix}`, role: 'user' }, '1h')
+    };
+
+    try {
+      const ev1Res = await api('POST', '/api/events', {
+        token: superAdminToken,
+        body: weddingEventBody({
+          honorees: [{ name: `عريس اختبار ${suffix}`, role: 'العريس' }],
+          family_clan: clanSpelling1,
+          town: 'رهط',
+          event_date: futureDate
+        })
+      });
+      assert.strictEqual(ev1Res.status, 201, 'expected approved event publish');
+      const ev1Id = ev1Res.body.eventId;
+      createdEventIds.push(ev1Id);
+
+      const ev2Res = await api('POST', '/api/events', {
+        token: superAdminToken,
+        body: weddingEventBody({
+          honorees: [{ name: `عريس ثان ${suffix}`, role: 'العريس' }],
+          family_clan: clanSpelling2,
+          town: 'رهط',
+          event_date: futureDate
+        })
+      });
+      assert.strictEqual(ev2Res.status, 201);
+      const ev2Id = ev2Res.body.eventId;
+      createdEventIds.push(ev2Id);
+
+      const ev1Detail = await api('GET', `/api/events/${ev1Id}`);
+      const diwanId = ev1Detail.body.event.diwan_id;
+      assert.ok(diwanId, 'approved public event auto-creates/links diwan_id');
+      createdDiwanIds.push(diwanId);
+
+      await test('التسوية التلقائية توحّد «آل س» و«ديوان عائلة س» في ديوان واحد وتُظهره في GET /api/diwans و/api/diwans/:id', async () => {
+        const ev2Detail = await api('GET', `/api/events/${ev2Id}`);
+        assert.strictEqual(ev2Detail.body.event.diwan_id, diwanId, 'variant spelling resolves to same diwan');
+
+        const listRes = await api('GET', `/api/diwans?all_regions=1&search=${encodeURIComponent(clanSpelling1)}`);
+        assert.strictEqual(listRes.status, 200);
+        const found = listRes.body.diwans.find(d => d.id === diwanId);
+        assert.ok(found, 'diwan listed by family search');
+        assert.ok(found.total_events_count >= 2);
+
+        const detailRes = await api('GET', `/api/diwans/${diwanId}?tab=upcoming`);
+        assert.strictEqual(detailRes.status, 200);
+        assert.strictEqual(detailRes.body.diwan.id, diwanId);
+        assert.ok(detailRes.body.events.some(e => e.id === ev1Id));
+      });
+
+      await test('متابعة الديوان وإدارة التنويهات (404 لغير المخوّل، نجاح للمربوط) وإشعار المتابع', async () => {
+        const followRes = await api('POST', `/api/diwans/${diwanId}/follow`, { token: userToken });
+        assert.strictEqual(followRes.status, 200);
+        assert.strictEqual(followRes.body.is_followed, true);
+
+        const unauthNotice = await api('POST', `/api/diwans/${diwanId}/notices`, {
+          token: userToken,
+          body: { title: 'غير مخول', body: 'يجب أن يرفض' }
+        });
+        assert.strictEqual(unauthNotice.status, 404, 'unauthorized user gets 404, not 403');
+
+        const linkRes = await api('PATCH', `/api/admin/diwans/${diwanId}/manager`, {
+          token: superAdminToken,
+          body: { user_id: managerUser.id }
+        });
+        assert.strictEqual(linkRes.status, 200);
+        assert.strictEqual(linkRes.body.manager.id, managerUser.id);
+
+        const noticeRes = await api('POST', `/api/diwans/${diwanId}/notices`, {
+          token: managerUser.token,
+          body: { title: `بيان العائلة ${suffix}`, body: 'الاجتماع مساء الخميس', is_pinned: true }
+        });
+        assert.strictEqual(noticeRes.status, 201);
+        const noticeId = noticeRes.body.notice.id;
+
+        const delRes = await api('DELETE', `/api/diwans/${diwanId}/notices/${noticeId}`, {
+          token: managerUser.token
+        });
+        assert.strictEqual(delRes.status, 200);
+      });
+
+      await test('صفحة المشاركة /d/:id تعيد HTML بلا <script> مع index, follow و/sitemap.xml يشملها', async () => {
+        const pageRes = await fetch(`${baseUrl}/d/${diwanId}`);
+        assert.strictEqual(pageRes.status, 200);
+        const html = await pageRes.text();
+        assert.ok(!html.includes('<script'), 'expected zero <script tags on /d/:id');
+        assert.ok(html.includes('index, follow'));
+        assert.ok(html.includes(`/e/${ev1Id}`));
+
+        const mapRes = await fetch(`${baseUrl}/sitemap.xml`);
+        assert.strictEqual(mapRes.status, 200);
+        const xml = await mapRes.text();
+        assert.ok(xml.includes(`/d/${diwanId}</loc>`), 'sitemap lists active diwan /d/:id');
+      });
+
+      await test('دمج ديوان مكرر عبر POST /api/admin/diwans/:id/merge ينقل المناسبات والأسماء البديلة', async () => {
+        const extraCreate = await api('POST', '/api/admin/diwans', {
+          token: superAdminToken,
+          body: { name: `ديوان ${extraClan}`, town: 'رهط' }
+        });
+        assert.strictEqual(extraCreate.status, 201);
+        const extraId = extraCreate.body.diwan.id;
+        createdDiwanIds.push(extraId);
+
+        const evExtra = await api('POST', '/api/events', {
+          token: superAdminToken,
+          body: weddingEventBody({
+            honorees: [{ name: `عريس دمج ${suffix}`, role: 'العريس' }],
+            family_clan: extraClan,
+            town: 'رهط',
+            event_date: futureDate
+          })
+        });
+        assert.strictEqual(evExtra.status, 201);
+        const evExtraId = evExtra.body.eventId;
+        createdEventIds.push(evExtraId);
+
+        const mergeRes = await api('POST', `/api/admin/diwans/${extraId}/merge`, {
+          token: superAdminToken,
+          body: { into_id: diwanId }
+        });
+        assert.strictEqual(mergeRes.status, 200);
+        assert.strictEqual(mergeRes.body.merged_into_id, diwanId);
+
+        const afterEv = await api('GET', `/api/events/${evExtraId}`);
+        assert.strictEqual(afterEv.body.event.diwan_id, diwanId, 'merged event now points to target diwan');
+      });
+    } finally {
+      if (createdEventIds.length) {
+        await db.execute(
+          `DELETE FROM events WHERE id IN (${createdEventIds.map(() => '?').join(',')})`,
+          createdEventIds
+        );
+      }
+      if (createdDiwanIds.length) {
+        await db.execute(
+          `DELETE FROM diwans WHERE id IN (${createdDiwanIds.map(() => '?').join(',')})`,
+          createdDiwanIds
+        );
+      }
+      await db.execute('DELETE FROM users WHERE id = ?', [managerId]);
+    }
+  }
+
   // Clean up the throwaway accounts.
   await db.execute('DELETE FROM users WHERE phone_number = ?', [phone]);
   await db.execute('DELETE FROM users WHERE phone_number = ?', [plainAdminPhone]);

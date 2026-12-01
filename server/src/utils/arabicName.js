@@ -156,4 +156,42 @@ function searchVariants(term) {
   return [...new Set([String(term).trim(), ...out])].filter(Boolean).slice(0, 16);
 }
 
-module.exports = { nameKey, nameTokens, tokensMatch, comparePersonNames, searchVariants };
+/**
+ * بادئات تصف الانتساب العائلي لا اسم العائلة نفسه («عائلة رجال»، «ديوان آل رجال»).
+ * تُسقَط من أول مفتاح العائلة حتى تتجمع «رجال» و«آل رجال» و«عائلة رجال» في ديوان واحد.
+ */
+const DIWAN_PREFIX_TOKENS = new Set(['ديوان', 'عائله', 'عشيره', 'ال']);
+
+/**
+ * مفتاح العائلة الموحَّد — همزات وة/ه وى/ي وأبو/عبد الملتصقة، مع إسقاط
+ * البادئات (ديوان، عائلة، عشيرة، آل/ال) من أوله.
+ */
+function familyKey(familyClan) {
+  const tokens = nameTokens(familyClan || '');
+  while (tokens.length && DIWAN_PREFIX_TOKENS.has(tokens[0])) {
+    tokens.shift();
+  }
+  return tokens.join(' ');
+}
+
+/**
+ * يشتقّ اسم العرض القياسي لديوانٍ مُنشأ تلقائياً من نصّ العائلة، مثل
+ * «رجال» ← «ديوان آل رجال»، و«ديوان آل الهواشلة» ← «ديوان آل الهواشلة».
+ */
+function cleanDiwanDisplayName(familyClan) {
+  let clean = String(familyClan || '').replace(/\s+/g, ' ').trim();
+  clean = clean.replace(/^(?:ديوان|عائلة|عائله|عشيرة|عشيره)\s+/u, '').trim();
+  clean = clean.replace(/^(?:آل|ال)\s+/u, '').trim();
+  if (!clean) return '';
+  return `ديوان آل ${clean}`.slice(0, 150);
+}
+
+module.exports = {
+  nameKey,
+  nameTokens,
+  tokensMatch,
+  comparePersonNames,
+  searchVariants,
+  familyKey,
+  cleanDiwanDisplayName
+};

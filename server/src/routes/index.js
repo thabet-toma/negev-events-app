@@ -28,6 +28,7 @@ const peopleRoutes = require('./people.routes');
 const newsRoutes = require('./news.routes');
 const prayerRoutes = require('./prayer.routes');
 const cardsRoutes = require('./cards.routes');
+const diwansRoutes = require('./diwans.routes');
 
 const router = express.Router();
 
@@ -85,5 +86,7 @@ router.use(prayerRoutes);
 // داخل الراوتر نفسه. يُركَّب بعد `eventRoutes` ولا يتعارض معه: مساراته كلها
 // أعمق من `/events/:id` بجزء واحد على الأقل.
 router.use(cardsRoutes);
+// دواوين العائلات: قراءة ومتابعة وتنويهات وإدارة.
+router.use(diwansRoutes);
 
 module.exports = router;

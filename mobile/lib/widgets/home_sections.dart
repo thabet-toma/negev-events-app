@@ -1086,17 +1086,19 @@ class CompactEventRow extends StatelessWidget {
 
 // ===== ٥. الأفعال السريعة =================================================
 
-/// فعل سريع واحد: قرص ذهبي الإطار وأيقونة وتسمية تحته.
+/// فعل سريع واحد: قرص ذهبي الإطار (أو أيقونة مخصّصة) وتسمية تحته.
 class QuickAction {
   const QuickAction({
     required this.key,
-    required this.icon,
+    this.icon,
+    this.customIcon,
     required this.label,
     required this.onTap,
   });
 
   final Key key;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? customIcon;
   final String label;
   final VoidCallback onTap;
 }
@@ -1136,16 +1138,19 @@ class QuickActionsRow extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: c.goldWash,
-                            border: Border.all(color: c.gold, width: 1.2),
+                        if (action.customIcon != null)
+                          action.customIcon!
+                        else
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: c.goldWash,
+                              border: Border.all(color: c.gold, width: 1.2),
+                            ),
+                            child: Icon(action.icon ?? Icons.circle_outlined, size: 20, color: c.gold),
                           ),
-                          child: Icon(action.icon, size: 20, color: c.gold),
-                        ),
                         const SizedBox(height: 5),
                         Text(
                           action.label,

@@ -15,6 +15,7 @@ const realtime = require('../realtime');
 const { announceNotification, announceNewEvent } = require('../realtime/announce');
 const events = require('../services/events.service');
 const notifications = require('../services/notifications.service');
+const diwans = require('../services/diwans.service');
 const privacy = require('../services/privacy.service');
 const { getZonedParts, zonedTimeToUtc, RUN_HOUR } = require('../utils/jerusalemTime');
 
@@ -240,6 +241,7 @@ async function runScheduledPublishPass() {
         // «بالرابط فقط» تعيد `null` فلا إشارة ولا دفع — كما في المسارين، وكذلك
         // صفّ حجزه تشغيل آخر في اللحظة نفسها.
         if (!announcement) continue;
+        const diwan = await diwans.resolveOrCreateForEvent(event);
         realtime.emit('new_event_created', {
           id: event.id,
           title: event.title,
@@ -248,6 +250,10 @@ async function runScheduledPublishPass() {
           event_date: event.event_date
         });
         announceNewEvent(announcement);
+        if (diwan) {
+          const diwanNotifs = await notifications.notifyDiwanEvent({ diwan, event });
+          diwanNotifs.forEach(announceNotification);
+        }
       } catch (err) {
         // فشل مناسبة واحدة لا يُسقط بقية الدفعة: صفّها لم يُعلَّم (المعاملة
         // تراجعت) فتعود المحاولة في الإيقاع التالي، ولا يُفقد إعلانها.

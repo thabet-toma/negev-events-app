@@ -1693,8 +1693,25 @@ async function resolveReport(user, reportId, status) {
   return { id: reportId, status };
 }
 
+async function listPublicAlbumsForDiwan(diwanId, { limit = 50 } = {}) {
+  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 100);
+  const conditions = publicAlbumConditions();
+  const params = [publishGateParam(), diwanId, safeLimit];
+  const rows = await db.query(
+    `${albumRowSelect()}
+      WHERE ${conditions.join(' AND ')}
+        AND ${PUBLIC_MEDIA_EXISTS}
+        AND e.diwan_id = ?
+      ORDER BY COALESCE(e.event_date, DATE(al.created_at)) DESC, al.id DESC
+      LIMIT ?`,
+    params
+  );
+  return rows.map(publicAlbumShape);
+}
+
 module.exports = {  // public
   listPublicAlbums,
+  listPublicAlbumsForDiwan,
   getPublicAlbum,
   listPublicPhotos,
   getPublicPhoto,

@@ -6,7 +6,7 @@
        (#164) — وهو حقّ قراءة لا يملكه الموقع. `viewport-fit=cover` يبقى: هو ما
        يجعل الحواف الآمنة للشاشة تعمل. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>أعراسنا | المنصة الأولى لأعراس وأفراح منطقتك</title>
+  <title>أعراسنا | منصة مناسبات وأفراح النقب والبلدات العربية — اعراسنا</title>
   
   <!-- تطبيق ويب قابل للتثبيت (#55). الوسمان الأخيران كانا هنا وحدهما يعدان
        بمانيفست غير موجود: لا يجعلان الموقع قابلاً للتثبيت، بل يغيّران شكله بعد
@@ -20,7 +20,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="أعراسنا">
-  <meta name="description" content="المنصة الذكية الأولى لمناسبات وأعراس وبطاقات أفراح منطقتك، مع دفتر النقوط السري وخريطة الملاحة المباشرة.">
+  <meta name="description" content="منصة أعراسنا (اعراسنا) لمناسبات وأعراس النقب والبلدات العربية: دواوين العائلات، بطاقات الدعوة، خريطة الملاحة المباشرة، ودليل خدمات الأفراح ودفتر النقوط السري.">
 
   <!-- الفهرسة والمعاينة عند المشاركة — الرابط المطلق هو نفسه دائماً -->
   <link rel="canonical" href="https://munasbat.ktra-pro.tech/">
@@ -28,8 +28,8 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ar_AR">
   <meta property="og:site_name" content="أعراسنا">
-  <meta property="og:title" content="أعراسنا | المنصة الأولى لأعراس وأفراح منطقتك">
-  <meta property="og:description" content="المنصة الذكية الأولى لمناسبات وأعراس وبطاقات أفراح منطقتك، مع دفتر النقوط السري وخريطة الملاحة المباشرة.">
+  <meta property="og:title" content="أعراسنا | منصة مناسبات وأفراح النقب والبلدات العربية — اعراسنا">
+  <meta property="og:description" content="منصة أعراسنا (اعراسنا) لمناسبات وأعراس النقب والبلدات العربية: دواوين العائلات، بطاقات الدعوة، خريطة الملاحة المباشرة، ودليل خدمات الأفراح ودفتر النقوط السري.">
   <meta property="og:url" content="https://munasbat.ktra-pro.tech/">
   <meta property="og:image" content="https://munasbat.ktra-pro.tech/icons/icon-512.png">
   <!-- الأبعاد الحقيقية للأيقونة (512×512) — بدونها يخمّن بعض الزاحفين مقاساً
@@ -39,8 +39,8 @@
   <!-- بطاقة تويتر: النصّان نفس نصَّي og أعلاه حرفياً، كي لا تختلف المعاينة
        بين شبكة وأخرى -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="أعراسنا | المنصة الأولى لأعراس وأفراح منطقتك">
-  <meta name="twitter:description" content="المنصة الذكية الأولى لمناسبات وأعراس وبطاقات أفراح منطقتك، مع دفتر النقوط السري وخريطة الملاحة المباشرة.">
+  <meta name="twitter:title" content="أعراسنا | منصة مناسبات وأفراح النقب والبلدات العربية — اعراسنا">
+  <meta name="twitter:description" content="منصة أعراسنا (اعراسنا) لمناسبات وأفراح النقب والبلدات العربية: دواوين العائلات، بطاقات الدعوة، خريطة الملاحة المباشرة، ودليل خدمات الأفراح ودفتر النقوط السري.">
   <meta name="twitter:image" content="https://munasbat.ktra-pro.tech/icons/icon-512.png">
   <script type="application/ld+json">
   {
@@ -58,7 +58,8 @@
     },
     "sameAs": [
       "https://ktra-pro.tech/",
-      "https://home.ktra-pro.tech/products/aarasna.html"
+      "https://home.ktra-pro.tech/products/aarasna.html",
+      "https://play.google.com/store/apps/details?id=com.negev.negev_events"
     ]
   }
   </script>
@@ -74,6 +75,18 @@
     "url": "https://munasbat.ktra-pro.tech/",
     "inLanguage": "ar",
     "alternateName": ["اعراسنا", "Aarasna", "مناسبات النقب"],
+    "publisher": { "@id": "https://munasbat.ktra-pro.tech/#organization" }
+  }
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    "name": "أعراسنا — مناسبات النقب",
+    "operatingSystem": "ANDROID",
+    "applicationCategory": "SocialNetworkingApplication",
+    "installUrl": "https://play.google.com/store/apps/details?id=com.negev.negev_events",
     "publisher": { "@id": "https://munasbat.ktra-pro.tech/#organization" }
   }
   </script>
@@ -110,7 +123,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- App Styles -->
-  <link rel="stylesheet" href="styles.css?v=2.9.3">
+  <link rel="stylesheet" href="styles.css?v=2.9.4">
 </head>
 <body>
 
@@ -134,7 +147,7 @@
           </svg>
         </div>
         <div class="logo-text">
-          <h1>أعراسنا <span class="pro-tag">PRO</span></h1>
+          <div class="logo-title-row"><h1>أعراسنا</h1><span class="pro-tag">PRO</span></div>
           <p>دياركم عامرة بالأفراح والمسرات</p>
         </div>
       </a>
@@ -541,8 +554,18 @@
         <div class="home-compact-row" id="homeWeekRow"></div>
       </section>
 
-      <!-- أزرار سريعة (M1-W): كلها دوالّ قائمة — لا منطق جديد هنا. -->
+      <!-- أزرار سريعة (M1-W): كلها دوالّ قائمة — وأولها «العائلات» بختم قوس الديوان الكحلي الذهبي. -->
       <section class="home-quick-actions" aria-label="اختصارات سريعة">
+        <button type="button" class="home-quick-action" id="homeQuickDiwansBtn" onclick="openDiwansPage()">
+          <span class="home-quick-icon home-quick-diwan-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 80 80">
+              <rect x="4" y="4" width="72" height="72" rx="20" fill="#0C1B2A" stroke="#D4AF37" stroke-width="3"/>
+              <path d="M16 64 V34 Q40 12 64 34 V64" fill="none" stroke="#D4AF37" stroke-width="2" opacity="0.8"/>
+              <text x="40" y="54" text-anchor="middle" fill="#F4D57B" font-size="30" font-weight="900" font-family="Cairo, Tahoma, sans-serif">آل</text>
+            </svg>
+          </span>
+          <span class="home-quick-label">العائلات</span>
+        </button>
         <button type="button" class="home-quick-action" onclick="switchTab('tabMyList')">
           <span class="home-quick-icon" aria-hidden="true"><i class="fa-solid fa-envelope-open-text"></i></span>
           <span class="home-quick-label">دعواتي</span>
@@ -1364,9 +1387,10 @@
          وجهاً مخفياً ليصادفه. لذلك قسم عادي بلا `tab-content` وبلا أي إخفاء. -->
     <section id="aboutPlatform" class="about-platform">
       <h2>عن منصة أعراسنا</h2>
-      <p class="about-lead">«أعراسنا» منصة اجتماعية لأهل منطقتك. تنشر فيها المناسبة ببطاقتها وموعدها ومكانها، فتصل لكل من يفتح الموقع أو التطبيق، بعد أن يعتمدها مدير البلدة. وخريطة منطقتك تجمع المناسبات القادمة في مكان واحد، فتعرف ما يجري في بلدتك وفي البلدات المجاورة قبل أن تخرج. ولكل حساب دفتر نقوطه الخاص، يقيّد فيه ما دفعه وما بقي عليه، ولا يراه غيره. والمنصة تخدم بلدات منطقتك وقُراها وتجمّعاتها، وتتوسّع كلما أُضيفت بلدة.</p>
+      <p class="about-lead">«أعراسنا» (ويُكتب أيضاً اعراسنا — مناسبات النقب) منصة اجتماعية لأهل منطقتك. تنشر فيها المناسبة ببطاقتها وموعدها ومكانها، فتصل لكل من يفتح الموقع أو التطبيق، بعد أن يعتمدها مدير البلدة. وتجمع «دواوين العائلات» كل أفراح ومناسبات وتنويهات كل عائلة في صفحة واحدة لمتابعتها بسهولة، وخريطة منطقتك تجمع المناسبات القادمة في مكان واحد. ولكل حساب دفتر نقوطه الخاص، يقيّد فيه ما دفعه وما بقي عليه، ولا يراه غيره.</p>
       <ul class="about-services">
         <li><strong>نشر مناسبة:</strong> تعبّئ الاسم والنوع والبلدة والتاريخ وتُرسل الطلب، فيراجعه مدير البلدة قبل ظهوره — والخطوات كاملة في <a href="/about.html">صفحة عن المنصة</a>.</li>
+        <li><strong>دواوين العائلات:</strong> صفحة مستقلة لكل عائلة («ديوان آل …») تجمع أفراحها وأرشيف مناسباتها وألبوماتها وتنويهاتها.</li>
         <li><strong>الخريطة:</strong> كل المناسبات القادمة على خريطة منطقتك، لتعرف أقربها إليك وأين تقام قبل أن تحرّك سيارتك.</li>
         <li><strong>دفتر النقوط:</strong> سجل خاص بحسابك وحده، تكتب فيه ما دفعته في الأعراس وما بقي عليك من واجب — و<a href="/privacy.html">سياسة الخصوصية</a> تشرح حدوده.</li>
       </ul>
@@ -2627,6 +2651,72 @@
     <div id="eventPageBody" class="event-page-body"></div>
   </div>
 
+  <!-- شاشة «دواوين العائلات» — طبقة فوق التغذية وتحت صفحة المناسبة (#eventPage)
+       والألبومات (#albumsPage) والنوافذ، حتى يفتح النقر على مناسبة أو ألبوم
+       فوقها بسلاسة ثم يعود إليها عند الإغلاق. -->
+  <div id="diwansScreen" class="diwans-screen" role="dialog" aria-modal="true" aria-labelledby="diwansScreenTitle" hidden>
+    <div class="diwans-screen-bar">
+      <button type="button" id="diwansBackBtn" class="diwans-back-btn" onclick="handleDiwansBack()" aria-label="رجوع">
+        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+      </button>
+      <strong id="diwansScreenTitle" class="diwans-screen-title">دواوين العائلات</strong>
+      <button type="button" class="diwans-close-btn" onclick="closeDiwansScreen()" aria-label="إغلاق">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="diwans-screen-scroll" id="diwansScreenScroll">
+      <div id="diwansListView">
+        <div class="diwans-filter-bar">
+          <div class="diwans-search-box">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="text" id="diwansSearchInput" placeholder="ابحث باسم العائلة أو البلدة..." oninput="handleDiwansSearch(this.value)">
+            <button type="button" id="diwansSearchClearBtn" class="diwans-search-clear" hidden onclick="clearDiwansSearch()" aria-label="مسح البحث">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="diwans-filter-row">
+            <select id="diwansTownSelect" class="diwans-town-select" onchange="handleDiwansTownChange(this.value)" aria-label="تصفية حسب البلدة">
+              <option value="">كل البلدات</option>
+            </select>
+            <button type="button" id="diwansFollowedChip" class="diwans-followed-chip" onclick="toggleDiwansFollowedOnly()" aria-pressed="false">
+              <i class="fa-regular fa-bell" aria-hidden="true"></i> <span>متابَعاتي</span>
+            </button>
+          </div>
+        </div>
+        <div id="diwansList" class="diwans-list"></div>
+        <div id="diwansLoadMoreWrap" class="diwans-load-more-wrap" hidden>
+          <button type="button" id="diwansLoadMoreBtn" class="diwans-load-more-btn" onclick="loadMoreDiwans()">عرض المزيد</button>
+        </div>
+      </div>
+
+      <div id="diwanDetailView" class="diwan-detail-view" hidden>
+        <div id="diwanDetailHero"></div>
+        <div id="diwanNoticesSection" class="diwan-notices-section" hidden></div>
+        <form id="diwanNoticeForm" class="diwan-notice-form" hidden onsubmit="submitDiwanNotice(event)">
+          <div class="diwan-notice-form-head">
+            <strong><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> نشر تنويه جديد في الديوان</strong>
+            <button type="button" class="diwan-notice-cancel" onclick="toggleDiwanNoticeForm(false)">إلغاء</button>
+          </div>
+          <input type="text" id="diwanNoticeTitle" maxlength="150" required placeholder="عنوان التنويه (مثلاً: اجتماع العائلة أو تهنئة)">
+          <textarea id="diwanNoticeBody" rows="3" maxlength="2000" required placeholder="تفاصيل التنويه..."></textarea>
+          <div class="diwan-notice-form-row">
+            <label class="diwan-notice-check"><input type="checkbox" id="diwanNoticePinned"> تثبيت في الأعلى</label>
+            <label class="diwan-notice-date-label">ينتهي في (اختياري): <input type="date" id="diwanNoticeExpires"></label>
+          </div>
+          <button type="submit" id="diwanNoticeSubmitBtn" class="diwan-notice-submit">نشر التنويه وإشعار المتابعين</button>
+        </form>
+
+        <div class="diwan-tabs" role="tablist" aria-label="أقسام الديوان">
+          <button type="button" class="diwan-tab-btn is-active" id="diwanTabUpcoming" onclick="switchDiwanTab('upcoming')" role="tab" aria-selected="true">المناسبات القادمة</button>
+          <button type="button" class="diwan-tab-btn" id="diwanTabAll" onclick="switchDiwanTab('all')" role="tab" aria-selected="false">كل المناسبات والأرشيف</button>
+          <button type="button" class="diwan-tab-btn" id="diwanTabAlbums" onclick="switchDiwanTab('albums')" role="tab" aria-selected="false">ألبومات العائلة</button>
+        </div>
+        <div id="diwanTypeFilters" class="diwan-type-filters" hidden></div>
+        <div id="diwanDetailContent" class="diwan-detail-content"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- شاشة «آخر الأخبار» — طبقة ملء الشاشة فوق الصفحة (لا تغادر الموقع)، تُغلق
        بـ× وبـEscape. القائمة تُرسم من GET /api/news، والتفصيل يُفتح داخل الطبقة
        نفسها بزرّ رجوع. الحالات الثلاث (تحميل/خطأ/فارغ) ترسمها
@@ -2708,6 +2798,6 @@
   <script src="config.js?v=2.5.2"></script>
   <script src="api.js?v=2.5.2"></script>
   <script src="occasionForm.js?v=2.5.2"></script>
-  <script src="app.js?v=2.9.3"></script>
+  <script src="app.js?v=2.9.4"></script>
 </body>
 </html>

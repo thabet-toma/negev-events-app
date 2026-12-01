@@ -3329,12 +3329,17 @@ function renderSingleEventCardHtml(evt, opts = {}) {
   // قراءتهما مباشرة دون الحاجة لفتح التفاصيل.
   const infoLine = (className, icon, text) => text
     ? `<div class="card-info-line ${className}"><i class="${icon}" aria-hidden="true"></i><span class="card-clamp-1-line">${escapeHtml(text)}</span></div>` : '';
+  const clanLineHtml = evt.family_clan
+    ? (evt.diwan_id
+        ? `<div class="card-info-line card-clan-line"><i class="fa-solid fa-people-group" aria-hidden="true"></i><button type="button" class="card-clan-btn card-clamp-1-line" onclick="event.stopPropagation(); openDiwanDetail(${Number(evt.diwan_id)})">${escapeHtml(evt.family_clan)}</button></div>`
+        : infoLine('card-clan-line', 'fa-solid fa-people-group', evt.family_clan))
+    : '';
   const placeText = [eventPlaceName(evt), evt.location_name].filter(Boolean).join(' — ');
   const infoLinesHtml = [
     infoLine('card-date-line', 'fa-regular fa-calendar', formattedDate),
     typeShowsField(evt, 'dinner_time') ? infoLine('card-time-line', 'fa-regular fa-clock', evt.dinner_time) : '',
     infoLine('card-place-line', 'fa-solid fa-location-dot', placeText),
-    infoLine('card-clan-line', 'fa-solid fa-people-group', evt.family_clan),
+    clanLineHtml
   ].join('');
   const subtitle = eventCardSubtitle(evt);
   const subtitleHtml = subtitle ? `<div class="card-subtitle card-clamp-1-line">${escapeHtml(subtitle)}</div>` : '';
@@ -4034,9 +4039,12 @@ function renderEventPage(evt) {
     <a class="event-page-nav-link" href="${escapeHtml(nav.mapsUrl)}" target="_blank" rel="noopener" onclick="recordEventPageLocationClicked()">
       <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> الملاحة
     </a>`;
+  const diwanLinkHtml = evt.diwan_id
+    ? `<button type="button" class="event-page-nav-link" onclick="openDiwanFromEventPage(${Number(evt.diwan_id)})"><i class="fa-solid fa-people-group" aria-hidden="true"></i> الديوان</button>`
+    : '';
   const infoRows = [
     honoreeRows,
-    eventPageInfoRowHtml('fa-solid fa-people-group', typeFieldLabel(evt, 'family_clan', 'العائلة'), evt.family_clan),
+    eventPageInfoRowHtml('fa-solid fa-people-group', typeFieldLabel(evt, 'family_clan', 'العائلة'), evt.family_clan, diwanLinkHtml),
     artistHtml,
     eventPageInfoRowHtml('fa-solid fa-location-dot', typeFieldLabel(evt, 'location_name', 'المكان'), placeValue, navLinkHtml),
     typeShowsField(evt, 'secondary_location_name')
@@ -6373,7 +6381,8 @@ const SPECIAL_MENU_ITEMS = [
   { id: 'live', title: 'البث المباشر', desc: 'شاهد البث والحلقات السابقة', icon: '📡', hero: false },
   { id: 'news', title: 'آخر خبر', desc: 'أخبار محافظتك', icon: '📰', hero: false },
   { id: 'stores', title: 'متاجرنا', desc: 'منصّة كترا للمتاجر', icon: '🛍️', hero: false },
-  { id: 'nokoot', title: 'دفتر النقوط', desc: 'سجّل النقوط اللي عليك واللي إلك', icon: '📒', hero: false }
+  { id: 'nokoot', title: 'دفتر النقوط', desc: 'سجّل النقوط اللي عليك واللي إلك', icon: '📒', hero: false },
+  { id: 'diwans', title: 'دواوين العائلات', desc: 'أفراح ومناسبات كل عائلة', icon: '🏛️', hero: false }
 ];
 
 function renderSheetGrid() {
@@ -6529,6 +6538,8 @@ function selectSpecialMenuItem(itemId) {
   } else if (itemId === 'nokoot') {
     switchTab('tabNokoot');
     if (!(currentUser && authToken)) requireAuth({ type: 'nokoot' });
+  } else if (itemId === 'diwans') {
+    openDiwansPage();
   }
 }
 
@@ -15527,6 +15538,7 @@ async function navigateToEvent(eventId) {
 }
 
 let pendingDeepLinkEventId = null;
+let pendingDeepLinkDiwanId = null;
 
 function initUrlNavigation() {
   try {
@@ -15537,6 +15549,13 @@ function initUrlNavigation() {
       const num = Number(raw);
       if (!isNaN(num) && num > 0) {
         pendingDeepLinkEventId = num;
+      }
+    }
+    const rawDiwan = urlParams.get('diwan');
+    if (rawDiwan) {
+      const dNum = Number(rawDiwan);
+      if (!isNaN(dNum) && dNum > 0) {
+        pendingDeepLinkDiwanId = dNum;
       }
     }
     // إشعار «بدأ البث المباشر» من Web Push يفتح الموقع على ?live=1 (sw.js).
@@ -15556,6 +15575,11 @@ async function checkPendingDeepLink() {
     const id = pendingDeepLinkEventId;
     pendingDeepLinkEventId = null;
     await navigateToEvent(id);
+  }
+  if (pendingDeepLinkDiwanId) {
+    const dId = pendingDeepLinkDiwanId;
+    pendingDeepLinkDiwanId = null;
+    await openDiwanDetail(dId);
   }
 }
 
@@ -16110,4 +16134,570 @@ function escapeHtml(str) {
       "'": '&#039;'
     }[m];
   });
+}
+
+// ============================================================================
+// دواوين العائلات («العائلات» / «ديوان آل …»)
+// ============================================================================
+
+let diwansState = {
+  items: [],
+  page: 1,
+  totalPages: 1,
+  search: '',
+  town: '',
+  followedOnly: false,
+  loading: false,
+  error: null,
+  activeDiwanId: null,
+  detail: null,
+  detailTab: 'upcoming',
+  detailOccasionTypeId: null,
+  detailLoading: false,
+  detailError: null,
+  openedDirect: false
+};
+let diwanSearchTimer = null;
+
+function diwanEmblemHtml(diwan, size = 62, large = false) {
+  if (diwan && diwan.cover_url) {
+    return `
+      <div class="diwan-emblem-wrap${large ? ' is-large' : ''}">
+        <img class="diwan-cover-img" src="${escapeHtml(diwan.cover_url)}" alt="${escapeHtml(diwan.name || 'الديوان')}" loading="lazy">
+        <span class="diwan-cover-badge" aria-hidden="true">آل</span>
+      </div>`;
+  }
+  return `
+    <div class="diwan-emblem-wrap${large ? ' is-large' : ''}" aria-hidden="true">
+      <svg width="${size}" height="${size}" viewBox="0 0 80 80" style="display:block;">
+        <defs>
+          <linearGradient id="diwanNavGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0C1B2A"/>
+            <stop offset="100%" stop-color="#1B3552"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="72" height="72" rx="20" fill="url(#diwanNavGrad)" stroke="#D4AF37" stroke-width="2.5"/>
+        <path d="M16 64 V34 Q40 12 64 34 V64" fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.78"/>
+        <polygon points="40,14 43,17 40,20 37,17" fill="#D4AF37"/>
+        <text x="40" y="53" text-anchor="middle" fill="#F4D57B" font-size="29" font-weight="900" font-family="Cairo, Tahoma, sans-serif">آل</text>
+      </svg>
+    </div>`;
+}
+
+function populateDiwanTownSelect() {
+  const select = document.getElementById('diwansTownSelect');
+  if (!select) return;
+  const current = select.value;
+  const list = Array.isArray(townsList) ? townsList : [];
+  select.innerHTML = [
+    '<option value="">كل البلدات</option>',
+    ...list.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
+  ].join('');
+  if (current && list.includes(current)) select.value = current;
+}
+
+function ensureDiwansScreenOpen() {
+  const screen = document.getElementById('diwansScreen');
+  if (!screen) return null;
+  if (screen.hidden) {
+    screen.hidden = false;
+    document.body.classList.add('diwans-screen-open');
+    document.addEventListener('keydown', handleDiwansKeydown);
+  }
+  return screen;
+}
+
+function openDiwansPage() {
+  if (!ensureDiwansScreenOpen()) return;
+  diwansState.openedDirect = false;
+  diwansState.activeDiwanId = null;
+  diwansState.detail = null;
+  populateDiwanTownSelect();
+  showDiwansListView();
+  loadDiwansList({ reset: true });
+}
+
+function closeDiwansScreen() {
+  const screen = document.getElementById('diwansScreen');
+  if (screen) screen.hidden = true;
+  document.body.classList.remove('diwans-screen-open');
+  document.removeEventListener('keydown', handleDiwansKeydown);
+  diwansState.activeDiwanId = null;
+}
+
+function handleDiwansKeydown(event) {
+  if (event.key !== 'Escape') return;
+  const eventPage = document.getElementById('eventPage');
+  const albumsPage = document.getElementById('albumsPage');
+  if ((eventPage && !eventPage.hidden) || (albumsPage && !albumsPage.hidden)) return;
+  if (diwansState.activeDiwanId && !diwansState.openedDirect) {
+    showDiwansListView();
+    return;
+  }
+  closeDiwansScreen();
+}
+
+function handleDiwansBack() {
+  if (diwansState.activeDiwanId) {
+    if (diwansState.openedDirect) {
+      diwansState.openedDirect = false;
+      showDiwansListView();
+      loadDiwansList({ reset: true });
+      return;
+    }
+    showDiwansListView();
+    return;
+  }
+  closeDiwansScreen();
+}
+
+function showDiwansListView() {
+  diwansState.activeDiwanId = null;
+  const listView = document.getElementById('diwansListView');
+  const detailView = document.getElementById('diwanDetailView');
+  const titleEl = document.getElementById('diwansScreenTitle');
+  if (listView) listView.hidden = false;
+  if (detailView) detailView.hidden = true;
+  if (titleEl) titleEl.textContent = 'دواوين العائلات';
+}
+
+function handleDiwansSearch(val) {
+  diwansState.search = String(val || '').trim();
+  const clearBtn = document.getElementById('diwansSearchClearBtn');
+  if (clearBtn) clearBtn.hidden = !diwansState.search;
+  clearTimeout(diwanSearchTimer);
+  diwanSearchTimer = setTimeout(() => loadDiwansList({ reset: true }), 240);
+}
+
+function clearDiwansSearch() {
+  const input = document.getElementById('diwansSearchInput');
+  if (input) input.value = '';
+  handleDiwansSearch('');
+}
+
+function handleDiwansTownChange(val) {
+  diwansState.town = val || '';
+  loadDiwansList({ reset: true });
+}
+
+function toggleDiwansFollowedOnly() {
+  if (!diwansState.followedOnly && !(currentUser && authToken)) {
+    requireAuth({ type: 'diwans_followed' });
+    return;
+  }
+  diwansState.followedOnly = !diwansState.followedOnly;
+  const chip = document.getElementById('diwansFollowedChip');
+  if (chip) {
+    chip.classList.toggle('is-active', diwansState.followedOnly);
+    chip.setAttribute('aria-pressed', diwansState.followedOnly ? 'true' : 'false');
+  }
+  loadDiwansList({ reset: true });
+}
+
+async function loadDiwansList({ reset = false } = {}) {
+  if (diwansState.loading) return;
+  if (reset) {
+    diwansState.page = 1;
+    diwansState.items = [];
+  }
+  diwansState.loading = true;
+  diwansState.error = null;
+  renderDiwansList();
+
+  try {
+    const qs = new URLSearchParams();
+    qs.set('page', String(diwansState.page));
+    qs.set('limit', '30');
+    if (diwansState.search) qs.set('search', diwansState.search);
+    if (diwansState.town) qs.set('town', diwansState.town);
+    if (diwansState.followedOnly) qs.set('followed_only', '1');
+
+    const res = await apiFetch(`/api/diwans?${qs.toString()}`);
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error((data && data.message) || 'تعذّر تحميل دواوين العائلات');
+    }
+    const incoming = Array.isArray(data.diwans) ? data.diwans : [];
+    diwansState.items = reset ? incoming : [...diwansState.items, ...incoming];
+    diwansState.totalPages = (data.pagination && data.pagination.totalPages) || 1;
+  } catch (err) {
+    diwansState.error = err.message || 'تعذّر تحميل دواوين العائلات';
+  } finally {
+    diwansState.loading = false;
+    renderDiwansList();
+  }
+}
+
+function loadMoreDiwans() {
+  if (diwansState.loading || diwansState.page >= diwansState.totalPages) return;
+  diwansState.page += 1;
+  loadDiwansList({ reset: false });
+}
+
+function renderDiwansList() {
+  const container = document.getElementById('diwansList');
+  const moreWrap = document.getElementById('diwansLoadMoreWrap');
+  if (!container) return;
+
+  if (diwansState.loading && !diwansState.items.length) {
+    container.innerHTML = '<div class="diwans-state-box">جاري تحميل دواوين العائلات...</div>';
+    if (moreWrap) moreWrap.hidden = true;
+    return;
+  }
+
+  if (diwansState.error && !diwansState.items.length) {
+    container.innerHTML = `
+      <div class="diwans-state-box">
+        <div>${escapeHtml(diwansState.error)}</div>
+        <button type="button" class="diwans-retry-btn" onclick="loadDiwansList({ reset: true })">إعادة المحاولة</button>
+      </div>`;
+    if (moreWrap) moreWrap.hidden = true;
+    return;
+  }
+
+  if (!diwansState.items.length) {
+    container.innerHTML = `
+      <div class="diwans-state-box">
+        ${diwansState.followedOnly
+          ? 'لا تتابع أي ديوان عائلة بعد — اضغط «+ متابعة» على أي ديوان لتصلك مناسباته.'
+          : 'لا توجد دواوين مطابقة لبحثك حالياً.'}
+      </div>`;
+    if (moreWrap) moreWrap.hidden = true;
+    return;
+  }
+
+  container.innerHTML = diwansState.items.map(d => {
+    const subParts = [d.town ? `📍 ${d.town}` : '', d.description || ''].filter(Boolean);
+    return `
+      <div class="diwan-row-card${d.is_featured ? ' is-featured' : ''}" role="button" tabindex="0"
+           onclick="openDiwanDetail(${d.id})"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDiwanDetail(${d.id});}">
+        ${diwanEmblemHtml(d, 62, false)}
+        <div class="diwan-row-body">
+          <div class="diwan-row-title-line">
+            <h3 class="diwan-row-name">${escapeHtml(d.name)}</h3>
+            ${d.is_featured ? '<span class="diwan-badge-featured">★ مميّز</span>' : ''}
+            ${d.active_notices_count > 0 ? '<span class="diwan-badge-notice">📢 تنويه</span>' : ''}
+          </div>
+          ${subParts.length ? `<div class="diwan-row-sub">${escapeHtml(subParts.join(' · '))}</div>` : ''}
+          <div class="diwan-row-stats">
+            ${d.upcoming_count > 0
+              ? `<span class="diwan-stat-pill is-upcoming">🎉 ${d.upcoming_count} قادمة</span>`
+              : '<span class="diwan-stat-pill">لا مناسبات قادمة</span>'}
+            <span class="diwan-stat-pill">📅 ${d.total_events_count} مناسبة</span>
+            ${d.albums_count > 0 ? `<span class="diwan-stat-pill">📸 ${d.albums_count} ألبومات</span>` : ''}
+            ${d.followers_count > 0 ? `<span class="diwan-stat-pill">👥 ${d.followers_count} متابع</span>` : ''}
+          </div>
+        </div>
+        <div class="diwan-row-side">
+          <button type="button" class="diwan-follow-btn${d.is_followed ? ' is-followed' : ''}"
+                  onclick="event.stopPropagation(); toggleDiwanFollow(${d.id})">
+            ${d.is_followed ? '🔔 متابَع' : '+ متابعة'}
+          </button>
+          <span class="diwan-row-chevron" aria-hidden="true">‹</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  if (moreWrap) {
+    moreWrap.hidden = diwansState.page >= diwansState.totalPages;
+  }
+}
+
+async function toggleDiwanFollow(diwanId) {
+  if (!(currentUser && authToken)) {
+    requireAuth({ type: 'diwan_follow', diwanId });
+    return;
+  }
+  const item = diwansState.items.find(x => x.id === diwanId);
+  const currentDetail = diwansState.detail && diwansState.detail.diwan && diwansState.detail.diwan.id === diwanId
+    ? diwansState.detail.diwan
+    : null;
+  const currentlyFollowed = Boolean((currentDetail || item)?.is_followed);
+
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/follow`, {
+      method: currentlyFollowed ? 'DELETE' : 'POST'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر تحديث المتابعة');
+
+    if (item) {
+      item.is_followed = Boolean(data.is_followed);
+      item.followers_count = Number(data.followers_count || 0);
+    }
+    if (currentDetail) {
+      currentDetail.is_followed = Boolean(data.is_followed);
+      currentDetail.followers_count = Number(data.followers_count || 0);
+      renderDiwanDetail();
+    }
+    renderDiwansList();
+    showToast(data.message || (data.is_followed ? 'تمت متابعة الديوان' : 'تم إلغاء المتابعة'));
+  } catch (err) {
+    showToast(err.message || 'تعذّر تحديث المتابعة');
+  }
+}
+
+async function openDiwanFromEventPage(diwanId) {
+  if (typeof closeEventPage === 'function') closeEventPage();
+  await openDiwanDetail(diwanId, { direct: true });
+}
+
+async function openDiwanDetail(diwanId, { direct = false, resetTab = true } = {}) {
+  if (!ensureDiwansScreenOpen()) return;
+  if (direct) diwansState.openedDirect = true;
+  diwansState.activeDiwanId = diwanId;
+  if (resetTab) {
+    diwansState.detailTab = 'upcoming';
+    diwansState.detailOccasionTypeId = null;
+  }
+  diwansState.detailLoading = true;
+  diwansState.detailError = null;
+
+  const listView = document.getElementById('diwansListView');
+  const detailView = document.getElementById('diwanDetailView');
+  if (listView) listView.hidden = true;
+  if (detailView) detailView.hidden = false;
+  toggleDiwanNoticeForm(false);
+  renderDiwanDetail();
+
+  try {
+    const qs = new URLSearchParams();
+    qs.set('tab', diwansState.detailTab === 'all' ? 'all' : 'upcoming');
+    if (diwansState.detailOccasionTypeId) qs.set('occasion_type_id', String(diwansState.detailOccasionTypeId));
+    const res = await apiFetch(`/api/diwans/${diwanId}?${qs.toString()}`);
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error((data && data.message) || 'تعذّر تحميل صفحة الديوان');
+    }
+    diwansState.detail = data;
+    const titleEl = document.getElementById('diwansScreenTitle');
+    if (titleEl && data.diwan) titleEl.textContent = data.diwan.name;
+  } catch (err) {
+    diwansState.detailError = err.message || 'تعذّر تحميل صفحة الديوان';
+  } finally {
+    diwansState.detailLoading = false;
+    renderDiwanDetail();
+  }
+}
+
+function switchDiwanTab(tab) {
+  diwansState.detailTab = tab;
+  if (tab === 'upcoming') diwansState.detailOccasionTypeId = null;
+  if (tab === 'albums') {
+    renderDiwanDetail();
+    return;
+  }
+  if (diwansState.activeDiwanId) {
+    openDiwanDetail(diwansState.activeDiwanId, { resetTab: false });
+  }
+}
+
+function filterDiwanOccasionType(typeId) {
+  diwansState.detailOccasionTypeId = typeId || null;
+  if (diwansState.activeDiwanId) {
+    openDiwanDetail(diwansState.activeDiwanId, { resetTab: false });
+  }
+}
+
+function toggleDiwanNoticeForm(show) {
+  const form = document.getElementById('diwanNoticeForm');
+  if (!form) return;
+  form.hidden = !show;
+  if (show) {
+    const titleInput = document.getElementById('diwanNoticeTitle');
+    if (titleInput) titleInput.focus();
+  }
+}
+
+async function submitDiwanNotice(event) {
+  event.preventDefault();
+  if (!diwansState.activeDiwanId) return;
+  const title = (document.getElementById('diwanNoticeTitle')?.value || '').trim();
+  const body = (document.getElementById('diwanNoticeBody')?.value || '').trim();
+  const is_pinned = Boolean(document.getElementById('diwanNoticePinned')?.checked);
+  const expires_at = document.getElementById('diwanNoticeExpires')?.value || null;
+  const btn = document.getElementById('diwanNoticeSubmitBtn');
+  if (!title || !body) return;
+
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwansState.activeDiwanId}/notices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, body, is_pinned, expires_at })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر نشر التنويه');
+    document.getElementById('diwanNoticeForm')?.reset();
+    toggleDiwanNoticeForm(false);
+    showToast('تم نشر التنويه وإشعار المتابعين');
+    await openDiwanDetail(diwansState.activeDiwanId, { resetTab: false });
+  } catch (err) {
+    showToast(err.message || 'تعذّر نشر التنويه');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteDiwanNotice(noticeId) {
+  if (!diwansState.activeDiwanId) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwansState.activeDiwanId}/notices/${noticeId}`, {
+      method: 'DELETE'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر حذف التنويه');
+    showToast('تم حذف التنويه');
+    await openDiwanDetail(diwansState.activeDiwanId, { resetTab: false });
+  } catch (err) {
+    showToast(err.message || 'تعذّر حذف التنويه');
+  }
+}
+
+function shareDiwanLink() {
+  const d = diwansState.detail && diwansState.detail.diwan;
+  if (!d) return;
+  const base = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE.replace(/\/+$/, '') : window.location.origin;
+  const shareUrl = `${base}/d/${d.id}`;
+  openShareSheet({
+    title: d.name,
+    line: [d.name, d.town].filter(Boolean).join(' — '),
+    url: shareUrl,
+    copiedMessage: 'تم نسخ رابط الديوان'
+  });
+}
+
+function renderDiwanDetail() {
+  const heroEl = document.getElementById('diwanDetailHero');
+  const noticesEl = document.getElementById('diwanNoticesSection');
+  const typesEl = document.getElementById('diwanTypeFilters');
+  const contentEl = document.getElementById('diwanDetailContent');
+  if (!heroEl || !contentEl) return;
+
+  if (diwansState.detailLoading && !diwansState.detail) {
+    heroEl.innerHTML = '<div class="diwans-state-box">جاري تحميل الديوان...</div>';
+    if (noticesEl) noticesEl.hidden = true;
+    if (typesEl) typesEl.hidden = true;
+    contentEl.innerHTML = '';
+    return;
+  }
+
+  if (diwansState.detailError && !diwansState.detail) {
+    heroEl.innerHTML = `
+      <div class="diwans-state-box">
+        <div>${escapeHtml(diwansState.detailError)}</div>
+        <button type="button" class="diwans-retry-btn" onclick="openDiwanDetail(${Number(diwansState.activeDiwanId)}, { resetTab: false })">إعادة المحاولة</button>
+      </div>`;
+    if (noticesEl) noticesEl.hidden = true;
+    if (typesEl) typesEl.hidden = true;
+    contentEl.innerHTML = '';
+    return;
+  }
+
+  const data = diwansState.detail;
+  if (!data || !data.diwan) return;
+  const d = data.diwan;
+
+  const placeLine = [d.town ? `📍 ${d.town}` : '', d.region_name || '', `${d.followers_count} متابع`].filter(Boolean).join(' · ');
+  heroEl.innerHTML = `
+    <section class="diwan-hero-card">
+      <div class="diwan-hero-top">
+        ${diwanEmblemHtml(d, 74, true)}
+        <div class="diwan-hero-meta">
+          <div class="diwan-hero-title-row">
+            <h2 class="diwan-hero-title">${escapeHtml(d.name)}</h2>
+            ${d.is_featured ? '<span class="diwan-badge-featured">★ مميّز</span>' : ''}
+          </div>
+          ${placeLine ? `<div class="diwan-hero-place">${escapeHtml(placeLine)}</div>` : ''}
+          ${d.description ? `<p class="diwan-hero-bio">${escapeHtml(d.description)}</p>` : ''}
+        </div>
+      </div>
+      <div class="diwan-hero-actions">
+        <button type="button" class="diwan-hero-btn ${d.is_followed ? 'is-followed' : 'is-primary'}" onclick="toggleDiwanFollow(${d.id})">
+          ${d.is_followed ? '🔔 أنت تتابع هذا الديوان' : '🔔 متابعة الديوان'}
+        </button>
+        <button type="button" class="diwan-hero-btn" onclick="shareDiwanLink()">
+          <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> مشاركة
+        </button>
+        ${d.waze_url ? `<a class="diwan-hero-btn" href="${escapeHtml(d.waze_url)}" target="_blank" rel="noopener"><i class="fa-brands fa-waze" aria-hidden="true"></i> موقع الديوان</a>` : ''}
+        ${d.can_manage_notices ? `<button type="button" class="diwan-hero-btn" onclick="toggleDiwanNoticeForm(true)"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> + تنويه</button>` : ''}
+      </div>
+    </section>`;
+
+  const notices = Array.isArray(data.notices) ? data.notices : [];
+  if (noticesEl) {
+    if (notices.length) {
+      noticesEl.hidden = false;
+      noticesEl.innerHTML = `
+        <div class="diwan-notices-head"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> تنويهات وإعلانات الديوان</div>
+        ${notices.map(n => `
+          <div class="diwan-notice-item">
+            <div class="diwan-notice-item-head">
+              <div class="diwan-notice-item-title">${n.is_pinned ? '📌 ' : ''}${escapeHtml(n.title)}</div>
+              ${d.can_manage_notices ? `<button type="button" class="diwan-notice-del-btn" onclick="deleteDiwanNotice(${n.id})" aria-label="حذف التنويه"><i class="fa-solid fa-trash"></i></button>` : ''}
+            </div>
+            <div class="diwan-notice-item-body">${escapeHtml(n.body)}</div>
+          </div>`).join('')}`;
+    } else {
+      noticesEl.hidden = true;
+      noticesEl.innerHTML = '';
+    }
+  }
+
+  ['upcoming', 'all', 'albums'].forEach(t => {
+    const btn = document.getElementById('diwanTab' + t.charAt(0).toUpperCase() + t.slice(1));
+    if (!btn) return;
+    const active = diwansState.detailTab === t;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+
+  const types = Array.isArray(data.occasion_types) ? data.occasion_types : [];
+  if (typesEl) {
+    if (diwansState.detailTab === 'all' && types.length > 1) {
+      typesEl.hidden = false;
+      typesEl.innerHTML = [
+        `<button type="button" class="diwan-type-pill${!diwansState.detailOccasionTypeId ? ' is-active' : ''}" onclick="filterDiwanOccasionType(null)">الكل</button>`,
+        ...types.map(ot => `<button type="button" class="diwan-type-pill${Number(diwansState.detailOccasionTypeId) === Number(ot.id) ? ' is-active' : ''}" onclick="filterDiwanOccasionType(${ot.id})">${escapeHtml(ot.icon || '')} ${escapeHtml(ot.name)}</button>`)
+      ].join('');
+    } else {
+      typesEl.hidden = true;
+      typesEl.innerHTML = '';
+    }
+  }
+
+  if (diwansState.detailTab === 'albums') {
+    const albums = Array.isArray(data.albums) ? data.albums : [];
+    if (!albums.length) {
+      contentEl.innerHTML = '<div class="diwans-state-box">لا توجد ألبومات منشورة لهذه العائلة بعد.</div>';
+      return;
+    }
+    contentEl.innerHTML = `
+      <div class="diwan-albums-grid">
+        ${albums.map(al => {
+          const cover = al.cover_thumb_url || al.cover_url || '';
+          const countParts = [
+            al.photo_count > 0 ? `${al.photo_count} صورة` : '',
+            al.video_count > 0 ? `${al.video_count} فيديو` : ''
+          ].filter(Boolean).join(' · ');
+          return `
+            <button type="button" class="diwan-album-card" onclick="openAlbumDetail(${al.id})">
+              ${cover ? `<img class="diwan-album-cover" src="${escapeHtml(cover)}" alt="${escapeHtml(al.title)}" loading="lazy">` : '<div class="diwan-album-cover"></div>'}
+              <div class="diwan-album-info">
+                <div class="diwan-album-title">${escapeHtml(al.title)}</div>
+                ${countParts ? `<div class="diwan-album-meta">${escapeHtml(countParts)}</div>` : ''}
+              </div>
+            </button>`;
+        }).join('')}
+      </div>`;
+    return;
+  }
+
+  const diwanEvents = Array.isArray(data.events) ? data.events : [];
+  if (!diwanEvents.length) {
+    contentEl.innerHTML = `<div class="diwans-state-box">${diwansState.detailTab === 'upcoming' ? 'لا توجد مناسبات قادمة حالياً لهذا الديوان — تصفّح «كل المناسبات والأرشيف».' : 'لا توجد مناسبات مسجّلة لهذا الديوان.'}</div>`;
+    return;
+  }
+  contentEl.innerHTML = diwanEvents.map(ev => renderSingleEventCardHtml(ev)).join('');
 }

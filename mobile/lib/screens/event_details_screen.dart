@@ -19,6 +19,7 @@ import '../widgets/event_card.dart';
 import '../widgets/rate_us_prompt.dart';
 import 'albums_screen.dart';
 import 'card_studio_screen.dart';
+import 'diwan_detail_screen.dart';
 
 /// ارتفاع بوستر التفاصيل — عادي مقابل نبرة `solemn`، بنفس نسبة كرت القائمة
 /// (#20 خطوة ١٥).
@@ -614,6 +615,26 @@ class _EventDetailsBody extends StatelessWidget {
                 icon: Icons.groups_2_outlined,
                 label: type?.labelFor('family_clan') ?? 'العائلة',
                 value: event.familyClan,
+                action: event.diwanId == null
+                    ? null
+                    : TextButton.icon(
+                        key: const Key('event_details_diwan_button'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DiwanDetailScreen(
+                              diwanId: event.diwanId!,
+                              initialName: event.familyClan,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.chevron_left_rounded, size: 16),
+                        label: const Text('الديوان'),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          foregroundColor: context.c.gold,
+                        ),
+                      ),
               ),
               // صورة الفنان تعيش هنا حصراً — الكرت يحمل الاسم وحده (#7).
               if (event.artistName != null && event.artistName!.trim().isNotEmpty)

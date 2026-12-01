@@ -68,8 +68,11 @@
  *
  * و`196.0` لتحويل زرّ تنزيل تطبيق أندرويد إلى سوق بلاي (web/index.html
  * وweb/styles.css وweb/app.js).
+ *
+ * و`197.0` لإضافة خاصية «دواوين العائلات» (web/index.html وweb/styles.css
+ * وweb/app.js) — شاشة العائلات والديوان الواحد والأزرار السريعة.
  */
-const CACHE_VERSION = '196.0';
+const CACHE_VERSION = '197.0';
 const CACHE_PREFIX = 'aarasna-shell-';
 const SHELL_CACHE = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

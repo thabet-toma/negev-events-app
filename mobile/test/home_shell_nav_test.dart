@@ -422,6 +422,7 @@ void main() {
         'آخر خبر',
         'متاجرنا',
         'دفتر النقوط',
+        'دواوين العائلات',
       ];
       final rects = <Rect>[];
       for (var i = 0; i < titles.length; i++) {

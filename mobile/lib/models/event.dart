@@ -47,6 +47,8 @@ class Event {
   final String title;
   final String groomName;
   final String familyClan;
+  /// معرّف ديوان العائلة المربوط إن وُجد — يتيح فتح ديوان العائلة بنقر اسمها.
+  final int? diwanId;
   final String town;
   final String locationName;
   final String? secondaryLocationName;
@@ -143,6 +145,7 @@ class Event {
     required this.title,
     required this.groomName,
     required this.familyClan,
+    this.diwanId,
     required this.town,
     required this.locationName,
     required this.eventDate,
@@ -217,6 +220,7 @@ class Event {
         title: title,
         groomName: groomName,
         familyClan: familyClan,
+        diwanId: diwanId,
         town: town,
         locationName: locationName,
         secondaryLocationName: secondaryLocationName,
@@ -381,6 +385,7 @@ class Event {
       title: '${json['title'] ?? ''}',
       groomName: '${json['groom_name'] ?? ''}',
       familyClan: '${json['family_clan'] ?? ''}',
+      diwanId: json['diwan_id'] == null ? null : _toInt(json['diwan_id']),
       town: '${json['town'] ?? ''}',
       locationName: '${json['location_name'] ?? ''}',
       secondaryLocationName: _nullableString(json['secondary_location_name']),

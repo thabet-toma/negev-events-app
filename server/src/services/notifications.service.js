@@ -148,7 +148,9 @@ const TYPES = {
   LIVE_STARTED: 'live_started',
   QUOTE_REQUEST: 'quote_request',
   QUOTE_OFFER: 'quote_offer',
-  QUOTE_ACCEPTED: 'quote_accepted'
+  QUOTE_ACCEPTED: 'quote_accepted',
+  DIWAN_EVENT: 'diwan_event',
+  DIWAN_NOTICE: 'diwan_notice'
 };
 
 /** Story 10: at most this many *scheduled* notifications reach one user per day. */
@@ -659,6 +661,73 @@ async function setPreferences(userId, { notifyNewEvents }) {
   return getPreferences(userId);
 }
 
+/**
+ * يُنشئ إشعاراً لمتابعي ديوان العائلة عند نشر مناسبة جديدة تابعة له
+ * (بإقصاء صاحب المناسبة، وبمفتاح `dedupe_key` يمنع التكرار).
+ * يعيد الصفوف المُدرجة فعلاً ليُبثّ لكل متابع عبر `announceNotification`.
+ */
+async function notifyDiwanEvent({ diwan, event }) {
+  if (!diwan || !event || event.visibility === 'link_only') return [];
+  const followers = await db.query(
+    'SELECT user_id FROM diwan_follows WHERE diwan_id = ? AND user_id <> ?',
+    [diwan.id, event.created_by ?? 0]
+  );
+  if (!followers.length) return [];
+
+  const title = `مناسبة جديدة في ${diwan.name}`;
+  const body = `${event.title}${event.town ? ` — ${event.town}` : ''}`;
+  const dedupeKey = `diwan_event_${event.id}`;
+  const inserted = [];
+
+  for (const row of followers) {
+    const res = await create({
+      userId: row.user_id,
+      eventId: event.id,
+      type: TYPES.DIWAN_EVENT,
+      title,
+      body,
+      dedupeKey
+    });
+    if (res.inserted) {
+      inserted.push({ id: res.id, user_id: row.user_id, title, body, event_id: event.id });
+    }
+  }
+  return inserted;
+}
+
+/**
+ * يُنشئ إشعاراً لمتابعي ديوان العائلة عند نشر تنويه جديد داخل الديوان
+ * (بإقصاء كاتب التنويه، وبمفتاح `dedupe_key` يمنع التكرار).
+ */
+async function notifyDiwanNotice({ diwan, notice, actorUserId = null }) {
+  if (!diwan || !notice) return [];
+  const followers = await db.query(
+    'SELECT user_id FROM diwan_follows WHERE diwan_id = ? AND user_id <> ?',
+    [diwan.id, actorUserId ?? 0]
+  );
+  if (!followers.length) return [];
+
+  const title = `تنويه من ${diwan.name}`;
+  const body = notice.title;
+  const dedupeKey = `diwan_notice_${notice.id}`;
+  const inserted = [];
+
+  for (const row of followers) {
+    const res = await create({
+      userId: row.user_id,
+      eventId: null,
+      type: TYPES.DIWAN_NOTICE,
+      title,
+      body,
+      dedupeKey
+    });
+    if (res.inserted) {
+      inserted.push({ id: res.id, user_id: row.user_id, title, body, event_id: null });
+    }
+  }
+  return inserted;
+}
+
 module.exports = {
   listForUser,
   markRead,
@@ -674,6 +743,8 @@ module.exports = {
   NEW_EVENTS_DAILY_SINGLES,
   notifyNewEvent,
   notifyLiveStarted,
+  notifyDiwanEvent,
+  notifyDiwanNotice,
   notifyEventFollowersOnUpdate,
   createEventNudge,
   listEventsDueSecondNudge,

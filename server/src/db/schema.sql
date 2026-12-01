@@ -251,11 +251,81 @@ CREATE TABLE IF NOT EXISTS towns (
   CONSTRAINT fk_towns_region FOREIGN KEY (region_id) REFERENCES regions(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- دواوين العائلات: يُعرَّف قبل `events` لأنّ العمود `events.diwan_id` يشير إليه.
+-- لكل عائلة (`family_key`) ديوانٌ جامعٌ لأفراحها ومناسباتها وتنويهاتها، يُنشَأ
+-- تلقائياً عند نشر أول مناسبة معتمدة عامة أو يدوياً من لوحة الإدارة.
+CREATE TABLE IF NOT EXISTS diwans (
+  id              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  name            VARCHAR(150)  NOT NULL,
+  family_key      VARCHAR(150)  NOT NULL,
+  region_id       INT UNSIGNED  DEFAULT NULL,
+  town            VARCHAR(100)  DEFAULT NULL,
+  description     VARCHAR(500)  DEFAULT NULL,
+  cover_url       VARCHAR(500)  DEFAULT NULL,
+  location_name   VARCHAR(255)  DEFAULT NULL,
+  latitude        DECIMAL(10,7) DEFAULT NULL,
+  longitude       DECIMAL(10,7) DEFAULT NULL,
+  manager_user_id INT UNSIGNED  DEFAULT NULL,
+  is_active       TINYINT(1)    NOT NULL DEFAULT 1,
+  is_featured     TINYINT(1)    NOT NULL DEFAULT 0,
+  is_auto         TINYINT(1)    NOT NULL DEFAULT 0,
+  position        INT           NOT NULL DEFAULT 0,
+  created_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_diwans_family_key (family_key),
+  KEY idx_diwans_region (region_id, is_active),
+  KEY idx_diwans_town (town),
+  KEY idx_diwans_manager (manager_user_id),
+  CONSTRAINT fk_diwans_region FOREIGN KEY (region_id) REFERENCES regions(id) ON DELETE SET NULL,
+  CONSTRAINT fk_diwans_manager FOREIGN KEY (manager_user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS diwan_aliases (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  diwan_id   INT UNSIGNED NOT NULL,
+  family_key VARCHAR(150) NOT NULL,
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_diwan_aliases_key (family_key),
+  KEY idx_diwan_aliases_diwan (diwan_id),
+  CONSTRAINT fk_diwan_aliases_diwan FOREIGN KEY (diwan_id) REFERENCES diwans(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS diwan_follows (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  diwan_id   INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_diwan_follows (diwan_id, user_id),
+  KEY idx_diwan_follows_user (user_id),
+  CONSTRAINT fk_diwan_follows_diwan FOREIGN KEY (diwan_id) REFERENCES diwans(id) ON DELETE CASCADE,
+  CONSTRAINT fk_diwan_follows_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS diwan_notices (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  diwan_id   INT UNSIGNED NOT NULL,
+  title      VARCHAR(150) NOT NULL,
+  body       TEXT         NOT NULL,
+  is_pinned  TINYINT(1)   NOT NULL DEFAULT 0,
+  expires_at DATE         DEFAULT NULL,
+  created_by INT UNSIGNED DEFAULT NULL,
+  created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_diwan_notices_diwan (diwan_id, is_pinned, created_at),
+  CONSTRAINT fk_diwan_notices_diwan FOREIGN KEY (diwan_id) REFERENCES diwans(id) ON DELETE CASCADE,
+  CONSTRAINT fk_diwan_notices_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS events (
   id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
   title            VARCHAR(255) NOT NULL,
   groom_name       VARCHAR(150) NOT NULL,
   family_clan      VARCHAR(150) NOT NULL,
+  diwan_id         INT UNSIGNED DEFAULT NULL,
   occasion_type_id INT UNSIGNED DEFAULT NULL,
   -- محافظة المناسبة (تذكرة #120) — **منسوخة على صفّ المناسبة** وقت الكتابة،
   -- لا مشتقّة وقت القراءة. السبب: اسم القرية الحرّ (`requested_village_name`)
@@ -331,10 +401,12 @@ CREATE TABLE IF NOT EXISTS events (
   -- فهرس الإبراز (تذكرة #171): ترتيب التغذية وقائمة «الأعراس المميزة»
   -- كلاهما يقطع بـ`(region_id, featured_until)`، فلا يُمسح الجدول كاملاً لهما.
   KEY idx_events_featured (region_id, featured_until),
+  KEY idx_events_diwan (diwan_id),
   CONSTRAINT fk_events_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_events_occasion_type FOREIGN KEY (occasion_type_id) REFERENCES occasion_types(id) ON DELETE RESTRICT,
   CONSTRAINT fk_events_region FOREIGN KEY (region_id) REFERENCES regions(id) ON DELETE RESTRICT,
-  CONSTRAINT fk_events_village FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE RESTRICT
+  CONSTRAINT fk_events_village FOREIGN KEY (village_id) REFERENCES villages(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_events_diwan FOREIGN KEY (diwan_id) REFERENCES diwans(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Honorees are a 1..N relation so search can match every name on an event

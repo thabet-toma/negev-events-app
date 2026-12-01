@@ -10,6 +10,7 @@ const broadcastsService = require('../services/broadcasts.service');
 const events = require('../services/events.service');
 const auth = require('../services/auth.service');
 const notificationsService = require('../services/notifications.service');
+const diwans = require('../services/diwans.service');
 const activity = require('../services/activity.service');
 const facebook = require('../services/facebook.service');
 const scheduler = require('../jobs/scheduler');
@@ -123,6 +124,7 @@ router.patch('/admin/events/:id/status', asyncHandler(async (req, res) => {
     // تحمل عنوانه — قبل موعده. البوابة تُقرأ من الصفّ نفسه بساعة القدس
     // المُمرَّرة مُعامَلةً (`publishGateOpen`)، والمجدول وحده يُعلنه حين يبلغ موعده.
     if (await events.publishGateOpen(eventId)) {
+      const diwan = event.visibility === 'public' ? await diwans.resolveOrCreateForEvent(event) : null;
       const announcement = await notificationsService.notifyNewEvent(event);
       if (announcement) {
         realtime.emit('new_event_created', {
@@ -133,6 +135,10 @@ router.patch('/admin/events/:id/status', asyncHandler(async (req, res) => {
           event_date: event.event_date
         });
         announceNewEvent(announcement);
+        if (diwan) {
+          const diwanNotifs = await notificationsService.notifyDiwanEvent({ diwan, event });
+          diwanNotifs.forEach(announceNotification);
+        }
       }
     }
     const nudge = await notificationsService.createEventNudge(event.id, 1);

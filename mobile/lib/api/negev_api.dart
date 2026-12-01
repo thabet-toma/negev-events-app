@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/album.dart';
+import '../models/diwan.dart';
 import '../models/event.dart';
 import '../models/live.dart';
 import '../models/my_list.dart';
@@ -2006,6 +2007,100 @@ class NegevApi {
         if (contentTown != null && contentTown.isNotEmpty) 'content_town': contentTown,
       },
     );
+  }
+
+  // --- دواوين العائلات ----------------------------------------------
+
+  Future<DiwansPage> listDiwans({
+    String? search,
+    String? town,
+    bool followedOnly = false,
+    bool allRegions = false,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final query = <String, String>{
+      'page': '$page',
+      'limit': '$limit',
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (town != null && town.trim().isNotEmpty) 'town': town.trim(),
+      if (followedOnly) 'followed_only': '1',
+      if (allRegions) 'all_regions': '1',
+    };
+    final data = await _client.get('/api/diwans', query: query, auth: true);
+    final rawList = data['diwans'];
+    final diwans = rawList is List
+        ? rawList
+            .whereType<Map>()
+            .map((m) => DiwanSummary.fromJson(Map<String, dynamic>.from(m)))
+            .toList()
+        : <DiwanSummary>[];
+    final rawPag = data['pagination'];
+    final pagination = rawPag is Map
+        ? Pagination.fromJson(Map<String, dynamic>.from(rawPag))
+        : Pagination(page: page, limit: limit, total: diwans.length, totalPages: 1);
+    return DiwansPage(diwans: diwans, pagination: pagination);
+  }
+
+  Future<DiwanDetail> getDiwan(
+    int id, {
+    String tab = 'upcoming',
+    int? occasionTypeId,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final query = <String, String>{
+      'tab': tab == 'all' ? 'all' : 'upcoming',
+      'page': '$page',
+      'limit': '$limit',
+      if (occasionTypeId != null) 'occasion_type_id': '$occasionTypeId',
+    };
+    final data = await _client.get('/api/diwans/$id', query: query, auth: true);
+    return DiwanDetail.fromJson(data);
+  }
+
+  Future<({bool isFollowed, int followersCount})> followDiwan(int id) async {
+    final data = await _client.post('/api/diwans/$id/follow', auth: true);
+    final countRaw = data['followers_count'];
+    return (
+      isFollowed: data['is_followed'] != false,
+      followersCount: countRaw is num ? countRaw.toInt() : int.tryParse('${countRaw ?? ''}') ?? 0,
+    );
+  }
+
+  Future<({bool isFollowed, int followersCount})> unfollowDiwan(int id) async {
+    final data = await _client.delete('/api/diwans/$id/follow', auth: true);
+    final countRaw = data['followers_count'];
+    return (
+      isFollowed: data['is_followed'] == true,
+      followersCount: countRaw is num ? countRaw.toInt() : int.tryParse('${countRaw ?? ''}') ?? 0,
+    );
+  }
+
+  Future<DiwanNotice> createDiwanNotice(
+    int diwanId, {
+    required String title,
+    required String body,
+    bool isPinned = false,
+    String? expiresAt,
+  }) async {
+    final data = await _client.post(
+      '/api/diwans/$diwanId/notices',
+      auth: true,
+      body: {
+        'title': title.trim(),
+        'body': body.trim(),
+        'is_pinned': isPinned,
+        if (expiresAt != null && expiresAt.trim().isNotEmpty) 'expires_at': expiresAt.trim(),
+      },
+    );
+    final raw = data['notice'];
+    if (raw is! Map) throw const ApiException('تعذّر قراءة التنويه');
+    return DiwanNotice.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  Future<void> deleteDiwanNotice(int diwanId, int noticeId) async {
+    await _client.delete('/api/diwans/$diwanId/notices/$noticeId', auth: true);
   }
 }
 

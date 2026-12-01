@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../screens/albums_screen.dart';
+import '../screens/diwans_screen.dart';
 import '../screens/live_screen.dart';
 import '../screens/news_screen.dart';
 import '../screens/nokoot_screen.dart';
@@ -269,6 +270,14 @@ class _FeaturedHubSheet extends StatelessWidget {
                           );
                         }
                       }),
+                    ),
+                    _tile(
+                      context,
+                      index: 7,
+                      title: 'دواوين العائلات',
+                      description: 'أفراح ومناسبات كل عائلة',
+                      icon: Icons.groups_2_outlined,
+                      onTap: () => closeThen(() => push(const DiwansScreen())),
                     ),
                   ],
                 ),

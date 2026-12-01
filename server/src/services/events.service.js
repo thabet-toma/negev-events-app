@@ -14,7 +14,7 @@ const logger = require('../utils/logger');
 const { REACTION_TYPES, CONGRATULATION_REPORT_THRESHOLD, DUPLICATE_DATE_WINDOW_DAYS, TRENDING_WINDOW_DAYS, VILLAGES_TOWN, FEATURED_EVENTS_LIST_LIMIT } = require('../constants');
 const { withAbsoluteMedia, absoluteMediaUrl } = require('../utils/mediaUrl');
 const { haversineDistanceKm } = require('../utils/geo');
-const { nameKey, nameTokens, comparePersonNames } = require('../utils/arabicName');
+const { nameKey, familyKey, comparePersonNames } = require('../utils/arabicName');
 const { jerusalemDateTimeString } = require('../utils/jerusalemTime');
 
 const EMPTY_REACTIONS = () => REACTION_TYPES.reduce((acc, type) => ({ ...acc, [type]: 0 }), {});
@@ -38,7 +38,7 @@ const TRENDING_EVENTS_LIMIT = 6;
  * is unaffected and still returns every column (#20 step 4, decision هـ).
  */
 const LIST_COLUMNS = [
-  'events.id', 'events.title', 'events.groom_name', 'events.family_clan', 'events.occasion_type_id',
+  'events.id', 'events.title', 'events.groom_name', 'events.family_clan', 'events.diwan_id', 'events.occasion_type_id',
   'events.town', 'events.village_id', 'events.requested_village_name', 'events.location_name',
   'events.latitude', 'events.longitude', 'events.event_date', 'events.event_end_date', 'events.youth_party_date',
   'events.dinner_time', 'events.poster_url', 'events.audio_url', 'events.audio_title',
@@ -1278,6 +1278,40 @@ const EVENT_SORT_ORDERS = {
  * ordering rule below exactly as it was. Filters, visibility, region scoping
  * and pagination are all untouched by it.
  */
+/**
+ * يغذّي صفوف المناسبات بعلاقاتها الكاملة لشكل كرت التغذية الموحّد (أصحاب المناسبة،
+ * الأيام الإضافية، النوع، التفاعلات، عدد التبريكات، التذكير، وتأكيد الحضور).
+ */
+async function hydratePublicEventRows(rows, userId = null) {
+  if (!rows.length) return [];
+  const eventIds = rows.map(e => e.id);
+  const [reactionMap, congratsMap, withRelations] = await Promise.all([
+    reactionsForEvents(eventIds),
+    congratulationsForEvents(eventIds),
+    attachHonoreesAndTypes(rows.map(withAbsoluteMedia))
+  ]);
+
+  const shapedEvents = withRelations.map(event => {
+    // «انتهت» (تذكرة #167) و«مناسبة كبرى» (تذكرة #171) تُحسبان في القاعدة منطقياً.
+    const shaped = {
+      ...event,
+      reactions: reactionMap[event.id] || EMPTY_REACTIONS(),
+      is_ended: Boolean(event.is_ended),
+      is_featured: Boolean(event.is_featured)
+    };
+
+    if (event.occasion_type?.show_congratulations_count !== false) {
+      const congrats = congratsMap[event.id] || { congratulations_count: 0, latest_congratulation: null };
+      shaped.congratulations_count = congrats.congratulations_count;
+      shaped.latest_congratulation = congrats.latest_congratulation;
+    }
+    return shaped;
+  });
+
+  const withReminderState = await attachReminderState(shapedEvents, userId);
+  return attachRsvpCounters(withReminderState);
+}
+
 async function listPublicEvents({
   towns = null, date, dateFrom = null, dateTo = null, search, occasionTypeIds = null, villageIds = null,
   legacyOnly = false, archive = false, upcoming = false, page = 1, limit = DEFAULT_PAGE_SIZE, userId = null,
@@ -1404,42 +1438,10 @@ async function listPublicEvents({
     [...params, safeLimit, offset]
   );
 
-  const eventIds = rows.map(e => e.id);
-  const [reactionMap, congratsMap, withRelations] = await Promise.all([
-    reactionsForEvents(eventIds),
-    congratulationsForEvents(eventIds),
-    attachHonoreesAndTypes(rows.map(withAbsoluteMedia))
-  ]);
-
-  const events = withRelations.map(event => {
-    // «انتهت» (تذكرة #167): الحكم على امتداد أيام المناسبة كاملاً يُحسب في
-    // القاعدة (`EVENT_SPAN_END_SQL_EVENTS`، لا عميل يحسبه) ويصل منطقياً لا 1/0.
-    // و«مناسبة كبرى» (تذكرة #171) كذلك: `is_featured` منطقي يُحسب بـ`CURDATE()`
-    // في القاعدة، فلا يقرّر عميلٌ أن الإبراز انتهى بساعته.
-    const shaped = {
-      ...event,
-      reactions: reactionMap[event.id] || EMPTY_REACTIONS(),
-      is_ended: Boolean(event.is_ended),
-      is_featured: Boolean(event.is_featured)
-    };
-
-    // Hidden by type flag, not by name — the counter/preview never appears
-    // for an occasion type whose admin turned it off (#20 step 4, decision د).
-    if (event.occasion_type?.show_congratulations_count !== false) {
-      const congrats = congratsMap[event.id] || { congratulations_count: 0, latest_congratulation: null };
-      shaped.congratulations_count = congrats.congratulations_count;
-      shaped.latest_congratulation = congrats.latest_congratulation;
-    }
-    return shaped;
-  });
-
-  const withReminderState = await attachReminderState(events, userId);
-  // `rsvp_going_count` بعد أعلام النوع: الحقل يُضاف ولا يُحذف، فطلبه من عميل لا
-  // يعرفه لا يكسر شيئاً (ADR-0004)، وغيابه وحده يعني «النوع يخفيه».
-  const withRsvpCounters = await attachRsvpCounters(withReminderState);
+  const hydrated = await hydratePublicEventRows(rows, userId);
 
   return {
-    events: withRsvpCounters,
+    events: hydrated,
     pagination: {
       page: safePage,
       limit: safeLimit,
@@ -1954,7 +1956,7 @@ async function publishGateOpen(eventId) {
  */
 async function listDueScheduledPublish() {
   return db.query(
-    `SELECT id, title, groom_name, town, event_date, created_by
+    `SELECT id, title, groom_name, family_clan, region_id, town, event_date, created_by
        FROM events
       WHERE status = 'approved' AND publish_at IS NOT NULL AND publish_at <= ?
         AND announced_at IS NULL
@@ -2138,7 +2140,7 @@ async function createEvent(data, { autoApprove = false, createdBy = null, region
       dayPosition += 1;
     }
 
-    return { id: eventId, title, status, groom_name: groomName, town: data.town, event_date: data.event_date };
+    return { id: eventId, title, status, groom_name: groomName, family_clan: familyClan, visibility, town: data.town, event_date: data.event_date };
   });
 }
 
@@ -2804,20 +2806,9 @@ function matchDuplicate(subject, candidate, regionNames) {
 }
 
 /**
- * مفتاح العائلة — توحيد الإملاء نفسه الذي تمرّ به أسماء الأشخاص
- * (`nameTokens` في `arabicName.js`): همزات، ة/ه، ى/ي، «ال» التعريف،
- * و«أبو/عبد» الملتصقة. فـ«آل الهواشلة» و«الهواشلة» عائلة واحدة.
- *
- * وأداة التعريف «آل» وحدها تصير «ال» بعد التوحيد وليست اسماً، فتُسقَط من أوّل
- * المفتاح: الخادم نفسه هو من يشتقّها افتراضياً (`familyClanFor`)، فمقارنتها
- * بمفتاح بقي فيه «آل» تعني ألا تلتقي العائلة المكتوبة بأيدي الناس أبداً.
- * والباقي يُقارَن حرفياً: عائلتان تفترقان بحرف واحد عائلتان مختلفتان.
+ * مفتاح العائلة الموحّد مستورد من `utils/arabicName.js` — توحيد الإملاء مع
+ * إسقاط البادئات (ديوان، عائلة، عشيرة، آل/ال).
  */
-function familyKey(familyClan) {
-  const tokens = nameTokens(familyClan || '');
-  if (tokens[0] === 'ال') tokens.shift();
-  return tokens.join(' ');
-}
 
 /**
  * «نفس العائلة» — تُقارَن `family_clan` بمفتاح واحد على الطرفين (تذكرة #159).
@@ -3114,7 +3105,7 @@ async function reportCongratulation(eventId, congratulationId, userId) {
  */
 async function getShareEvent(eventId) {
   const row = await db.queryOne(
-    `SELECT events.id, events.title, events.family_clan, events.poster_url, events.town,
+    `SELECT events.id, events.title, events.family_clan, events.diwan_id, events.poster_url, events.town,
             events.event_date, events.event_end_date, events.location_name,
             events.visibility, events.status, events.updated_at,
             occasion_types.name AS occasion_type_name,
@@ -3444,10 +3435,14 @@ module.exports = {
   classifyAmendment,
   columnValueChanged,
   CRITICAL_AMENDMENT_FIELDS,
+  LIST_COLUMNS,
+  hydratePublicEventRows,
+  resolveTypeFilterIds,
   EVENT_SPAN_START_SQL_EVENTS,
   EVENT_SPAN_END_SQL_EVENTS,
   EVENT_SPAN_END_SQL_E,
   EVENT_SPAN_START_SQL_E,
+  EVENT_FEATURED_ACTIVE_SQL_EVENTS,
   PUBLIC_EVENT_VISIBLE_SQL_EVENTS,
   PUBLIC_EVENT_VISIBLE_SQL_E,
   EVENT_FEED_WINDOW_SQL_EVENTS,
