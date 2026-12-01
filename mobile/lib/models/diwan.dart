@@ -84,6 +84,12 @@ class DiwanSummary {
   final int activeNoticesCount;
   final bool isFollowed;
   final bool canManageNotices;
+  final String? cardImageUrl;
+  final int themeIndex;
+  final int engagementScore;
+  final int? engagementRank;
+  final bool isMostActive;
+  final int postsCount;
 
   const DiwanSummary({
     required this.id,
@@ -106,6 +112,12 @@ class DiwanSummary {
     this.activeNoticesCount = 0,
     this.isFollowed = false,
     this.canManageNotices = false,
+    this.cardImageUrl,
+    this.themeIndex = 0,
+    this.engagementScore = 0,
+    this.engagementRank,
+    this.isMostActive = false,
+    this.postsCount = 0,
   });
 
   DiwanSummary copyWithFollow({
@@ -133,11 +145,18 @@ class DiwanSummary {
         activeNoticesCount: activeNoticesCount,
         isFollowed: isFollowed,
         canManageNotices: canManageNotices,
+        cardImageUrl: cardImageUrl,
+        themeIndex: themeIndex,
+        engagementScore: engagementScore,
+        engagementRank: engagementRank,
+        isMostActive: isMostActive,
+        postsCount: postsCount,
       );
 
   factory DiwanSummary.fromJson(Map<String, dynamic> json) {
+    final idVal = _toInt(json['id']);
     return DiwanSummary(
-      id: _toInt(json['id']),
+      id: idVal,
       name: '${json['name'] ?? ''}',
       familyKey: '${json['family_key'] ?? ''}',
       regionId: json['region_id'] == null ? null : _toInt(json['region_id']),
@@ -158,9 +177,158 @@ class DiwanSummary {
       isFollowed: json['is_followed'] == true || json['is_followed'] == 1,
       canManageNotices:
           json['can_manage_notices'] == true || json['can_manage_notices'] == 1,
+      cardImageUrl: _nullableText(json['card_image_url']),
+      themeIndex: json['theme_index'] == null ? (idVal % 4) : _toInt(json['theme_index']),
+      engagementScore: _toInt(json['engagement_score']),
+      engagementRank:
+          json['engagement_rank'] == null ? null : _toInt(json['engagement_rank']),
+      isMostActive: json['is_most_active'] == true || json['is_most_active'] == 1,
+      postsCount: _toInt(json['posts_count']),
     );
   }
 }
+
+/// منشور في مجلس الديوان التفاعلي.
+class DiwanPost {
+  final int id;
+  final int diwanId;
+  final int userId;
+  final String authorName;
+  final String? authorAvatar;
+  final String category;
+  final String body;
+  final String? imageUrl;
+  final bool isPinned;
+  final int commentsCount;
+  final Map<String, int> reactions;
+  final int totalReactions;
+  final String? myReaction;
+  final bool canPin;
+  final bool canDelete;
+  final String? createdAt;
+
+  const DiwanPost({
+    required this.id,
+    required this.diwanId,
+    required this.userId,
+    required this.authorName,
+    this.authorAvatar,
+    this.category = 'general',
+    required this.body,
+    this.imageUrl,
+    this.isPinned = false,
+    this.commentsCount = 0,
+    this.reactions = const {},
+    this.totalReactions = 0,
+    this.myReaction,
+    this.canPin = false,
+    this.canDelete = false,
+    this.createdAt,
+  });
+
+  DiwanPost copyWith({
+    bool? isPinned,
+    int? commentsCount,
+    Map<String, int>? reactions,
+    int? totalReactions,
+    Object? myReaction = _sentinel,
+  }) =>
+      DiwanPost(
+        id: id,
+        diwanId: diwanId,
+        userId: userId,
+        authorName: authorName,
+        authorAvatar: authorAvatar,
+        category: category,
+        body: body,
+        imageUrl: imageUrl,
+        isPinned: isPinned ?? this.isPinned,
+        commentsCount: commentsCount ?? this.commentsCount,
+        reactions: reactions ?? this.reactions,
+        totalReactions: totalReactions ?? this.totalReactions,
+        myReaction:
+            myReaction == _sentinel ? this.myReaction : myReaction as String?,
+        canPin: canPin,
+        canDelete: canDelete,
+        createdAt: createdAt,
+      );
+
+  factory DiwanPost.fromJson(Map<String, dynamic> json) {
+    final rawReacts = json['reactions'];
+    final reactions = <String, int>{};
+    if (rawReacts is Map) {
+      for (final entry in rawReacts.entries) {
+        reactions['${entry.key}'] = _toInt(entry.value);
+      }
+    }
+    return DiwanPost(
+      id: _toInt(json['id']),
+      diwanId: _toInt(json['diwan_id']),
+      userId: _toInt(json['user_id']),
+      authorName: '${json['author_name'] ?? 'عضو'}',
+      authorAvatar: _nullableText(json['author_avatar']),
+      category: '${json['category'] ?? 'general'}',
+      body: '${json['body'] ?? ''}',
+      imageUrl: _nullableText(json['image_url']),
+      isPinned: json['is_pinned'] == true || json['is_pinned'] == 1,
+      commentsCount: _toInt(json['comments_count']),
+      reactions: reactions,
+      totalReactions: _toInt(json['total_reactions']),
+      myReaction: _nullableText(json['my_reaction']),
+      canPin: json['can_pin'] == true || json['can_pin'] == 1,
+      canDelete: json['can_delete'] == true || json['can_delete'] == 1,
+      createdAt: _nullableText(json['created_at']),
+    );
+  }
+}
+
+/// تعليق على منشور داخل مجلس الديوان.
+class DiwanPostComment {
+  final int id;
+  final int postId;
+  final int userId;
+  final String authorName;
+  final String? authorAvatar;
+  final String body;
+  final bool canDelete;
+  final String? createdAt;
+
+  const DiwanPostComment({
+    required this.id,
+    required this.postId,
+    required this.userId,
+    required this.authorName,
+    this.authorAvatar,
+    required this.body,
+    this.canDelete = false,
+    this.createdAt,
+  });
+
+  factory DiwanPostComment.fromJson(Map<String, dynamic> json) {
+    return DiwanPostComment(
+      id: _toInt(json['id']),
+      postId: _toInt(json['post_id']),
+      userId: _toInt(json['user_id']),
+      authorName: '${json['author_name'] ?? 'عضو'}',
+      authorAvatar: _nullableText(json['author_avatar']),
+      body: '${json['body'] ?? ''}',
+      canDelete: json['can_delete'] == true || json['can_delete'] == 1,
+      createdAt: _nullableText(json['created_at']),
+    );
+  }
+}
+
+class DiwanPostsPage {
+  final List<DiwanPost> posts;
+  final Pagination pagination;
+
+  const DiwanPostsPage({
+    required this.posts,
+    required this.pagination,
+  });
+}
+
+const Object _sentinel = Object();
 
 /// الصفحة الداخلية لديوان العائلة — من `GET /api/diwans/:id`.
 class DiwanDetail {
@@ -170,6 +338,8 @@ class DiwanDetail {
   final List<Event> events;
   final Pagination eventsPagination;
   final List<EventAlbum> albums;
+  final List<DiwanPost> posts;
+  final Pagination postsPagination;
 
   const DiwanDetail({
     required this.diwan,
@@ -179,6 +349,9 @@ class DiwanDetail {
     this.eventsPagination =
         const Pagination(page: 1, limit: 30, total: 0, totalPages: 0),
     this.albums = const [],
+    this.posts = const [],
+    this.postsPagination =
+        const Pagination(page: 1, limit: 20, total: 0, totalPages: 0),
   });
 
   factory DiwanDetail.fromJson(Map<String, dynamic> json) {
@@ -224,6 +397,19 @@ class DiwanDetail {
             .toList()
         : <EventAlbum>[];
 
+    final rawPosts = json['posts'];
+    final posts = rawPosts is List
+        ? rawPosts
+            .whereType<Map>()
+            .map((m) => DiwanPost.fromJson(Map<String, dynamic>.from(m)))
+            .toList()
+        : <DiwanPost>[];
+
+    final rawPostsPag = json['posts_pagination'];
+    final postsPagination = rawPostsPag is Map
+        ? Pagination.fromJson(Map<String, dynamic>.from(rawPostsPag))
+        : const Pagination(page: 1, limit: 20, total: 0, totalPages: 0);
+
     return DiwanDetail(
       diwan: DiwanSummary.fromJson(diwanMap),
       notices: notices,
@@ -231,6 +417,8 @@ class DiwanDetail {
       events: events,
       eventsPagination: pagination,
       albums: albums,
+      posts: posts,
+      postsPagination: postsPagination,
     );
   }
 }

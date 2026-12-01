@@ -16147,40 +16147,81 @@ let diwansState = {
   search: '',
   town: '',
   followedOnly: false,
+  sort: 'engagement',
   loading: false,
   error: null,
   activeDiwanId: null,
   detail: null,
-  detailTab: 'upcoming',
+  detailTab: 'posts',
   detailOccasionTypeId: null,
   detailLoading: false,
   detailError: null,
-  openedDirect: false
+  openedDirect: false,
+  posts: [],
+  postsPage: 1,
+  postsTotalPages: 1,
+  postsCategory: '',
+  postsLoading: false,
+  composerCategory: 'congrats',
+  postImageFile: null,
+  postImagePreviewUrl: null,
+  openComments: {}
 };
 let diwanSearchTimer = null;
 
-function diwanEmblemHtml(diwan, size = 62, large = false) {
-  if (diwan && diwan.cover_url) {
-    return `
-      <div class="diwan-emblem-wrap${large ? ' is-large' : ''}">
-        <img class="diwan-cover-img" src="${escapeHtml(diwan.cover_url)}" alt="${escapeHtml(diwan.name || 'الديوان')}" loading="lazy">
-        <span class="diwan-cover-badge" aria-hidden="true">آل</span>
-      </div>`;
+const DIWAN_POST_CATEGORIES_UI = [
+  { key: 'congrats', label: '🎉 تهنئة' },
+  { key: 'gathering', label: '☕ جلسة ودعوة' },
+  { key: 'memory', label: '📸 ذكريات العائلة' },
+  { key: 'dua', label: '🤲 دعاء ومواساة' },
+  { key: 'general', label: '💬 عام' }
+];
+const DIWAN_POST_CATEGORY_MAP = Object.fromEntries(DIWAN_POST_CATEGORIES_UI.map(c => [c.key, c.label]));
+const DIWAN_POST_REACTIONS_UI = [
+  { type: 'heart', label: '❤️ أعجبني' },
+  { type: 'dua', label: '🤲 مبارك' },
+  { type: 'clap', label: '👏 فخر' },
+  { type: 'coffee', label: '☕ كرم' }
+];
+
+function diwanCardImgUrl(diwan) {
+  if (!diwan) return '';
+  if (diwan.cover_url) return diwan.cover_url;
+  const rel = diwan.card_image_url || `/api/diwans/${diwan.id}/card.png`;
+  if (/^https?:\/\//i.test(rel)) return rel;
+  const base = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE.replace(/\/+$/, '') : '';
+  return `${base}${rel}`;
+}
+
+function diwanRankBadgeHtml(diwan) {
+  if (!diwan) return '';
+  if (diwan.is_most_active) {
+    return '<span class="diwan-rank-ribbon is-top1">🏆 العائلة الأكثر تفاعلاً</span>';
   }
+  const rank = Number(diwan.engagement_rank || 0);
+  if (rank >= 2 && rank <= 3 && Number(diwan.engagement_score || 0) > 0) {
+    return `<span class="diwan-rank-ribbon is-top3">🔥 #${rank} الأكثر تفاعلاً</span>`;
+  }
+  return '';
+}
+
+function diwanPosterHtml(diwan) {
+  const imgUrl = diwanCardImgUrl(diwan);
+  const rankBadge = diwanRankBadgeHtml(diwan);
+  const sideBadges = [
+    diwan.is_featured ? '<span class="diwan-badge-featured">★ مميّز</span>' : '',
+    diwan.active_notices_count > 0 ? '<span class="diwan-badge-notice">📢 تنويه</span>' : ''
+  ].filter(Boolean).join('');
   return `
-    <div class="diwan-emblem-wrap${large ? ' is-large' : ''}" aria-hidden="true">
-      <svg width="${size}" height="${size}" viewBox="0 0 80 80" style="display:block;">
-        <defs>
-          <linearGradient id="diwanNavGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#0C1B2A"/>
-            <stop offset="100%" stop-color="#1B3552"/>
-          </linearGradient>
-        </defs>
-        <rect x="4" y="4" width="72" height="72" rx="20" fill="url(#diwanNavGrad)" stroke="#D4AF37" stroke-width="2.5"/>
-        <path d="M16 64 V34 Q40 12 64 34 V64" fill="none" stroke="#D4AF37" stroke-width="1.6" opacity="0.78"/>
-        <polygon points="40,14 43,17 40,20 37,17" fill="#D4AF37"/>
-        <text x="40" y="53" text-anchor="middle" fill="#F4D57B" font-size="29" font-weight="900" font-family="Cairo, Tahoma, sans-serif">آل</text>
-      </svg>
+    <div class="diwan-poster-wrap">
+      <img class="diwan-poster-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(diwan.name || 'الديوان')}" loading="lazy">
+      ${diwan.cover_url ? `
+        <div class="diwan-poster-cover-overlay">
+          <div class="diwan-poster-cover-title">${escapeHtml(diwan.name || '')}</div>
+          ${diwan.town ? `<div class="diwan-poster-cover-town">📍 ${escapeHtml(diwan.town)}</div>` : ''}
+        </div>` : ''}
+      ${rankBadge}
+      ${sideBadges ? `<div class="diwan-poster-badges">${sideBadges}</div>` : ''}
     </div>`;
 }
 
@@ -16294,6 +16335,17 @@ function toggleDiwansFollowedOnly() {
   loadDiwansList({ reset: true });
 }
 
+function setDiwansSort(sort) {
+  if (!['engagement', 'upcoming', 'followers'].includes(sort)) return;
+  diwansState.sort = sort;
+  document.querySelectorAll('#diwansSortBar .diwans-sort-chip').forEach(btn => {
+    const active = btn.getAttribute('data-sort') === sort;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  loadDiwansList({ reset: true });
+}
+
 async function loadDiwansList({ reset = false } = {}) {
   if (diwansState.loading) return;
   if (reset) {
@@ -16308,6 +16360,7 @@ async function loadDiwansList({ reset = false } = {}) {
     const qs = new URLSearchParams();
     qs.set('page', String(diwansState.page));
     qs.set('limit', '30');
+    qs.set('sort', diwansState.sort || 'engagement');
     if (diwansState.search) qs.set('search', diwansState.search);
     if (diwansState.town) qs.set('town', diwansState.town);
     if (diwansState.followedOnly) qs.set('followed_only', '1');
@@ -16367,34 +16420,31 @@ function renderDiwansList() {
   }
 
   container.innerHTML = diwansState.items.map(d => {
-    const subParts = [d.town ? `📍 ${d.town}` : '', d.description || ''].filter(Boolean);
     return `
-      <div class="diwan-row-card${d.is_featured ? ' is-featured' : ''}" role="button" tabindex="0"
+      <div class="diwan-row-card${d.is_featured ? ' is-featured' : ''}${d.is_most_active ? ' is-most-active' : ''}" role="button" tabindex="0"
            onclick="openDiwanDetail(${d.id})"
            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDiwanDetail(${d.id});}">
-        ${diwanEmblemHtml(d, 62, false)}
-        <div class="diwan-row-body">
-          <div class="diwan-row-title-line">
-            <h3 class="diwan-row-name">${escapeHtml(d.name)}</h3>
-            ${d.is_featured ? '<span class="diwan-badge-featured">★ مميّز</span>' : ''}
-            ${d.active_notices_count > 0 ? '<span class="diwan-badge-notice">📢 تنويه</span>' : ''}
-          </div>
-          ${subParts.length ? `<div class="diwan-row-sub">${escapeHtml(subParts.join(' · '))}</div>` : ''}
+        ${diwanPosterHtml(d)}
+        <div class="diwan-row-content">
+          ${d.description ? `<div class="diwan-row-desc">${escapeHtml(d.description)}</div>` : ''}
           <div class="diwan-row-stats">
             ${d.upcoming_count > 0
               ? `<span class="diwan-stat-pill is-upcoming">🎉 ${d.upcoming_count} قادمة</span>`
               : '<span class="diwan-stat-pill">لا مناسبات قادمة</span>'}
             <span class="diwan-stat-pill">📅 ${d.total_events_count} مناسبة</span>
-            ${d.albums_count > 0 ? `<span class="diwan-stat-pill">📸 ${d.albums_count} ألبومات</span>` : ''}
+            <span class="diwan-stat-pill">💬 ${d.posts_count || 0} مشاركة</span>
+            ${d.albums_count > 0 ? `<span class="diwan-stat-pill">📸 ${d.albums_count} ألبوم</span>` : ''}
             ${d.followers_count > 0 ? `<span class="diwan-stat-pill">👥 ${d.followers_count} متابع</span>` : ''}
           </div>
-        </div>
-        <div class="diwan-row-side">
-          <button type="button" class="diwan-follow-btn${d.is_followed ? ' is-followed' : ''}"
-                  onclick="event.stopPropagation(); toggleDiwanFollow(${d.id})">
-            ${d.is_followed ? '🔔 متابَع' : '+ متابعة'}
-          </button>
-          <span class="diwan-row-chevron" aria-hidden="true">‹</span>
+          <div class="diwan-row-footer">
+            <span class="diwan-enter-hint">دخول الديوان والمجلس ‹</span>
+            <div class="diwan-row-side">
+              <button type="button" class="diwan-follow-btn${d.is_followed ? ' is-followed' : ''}"
+                      onclick="event.stopPropagation(); toggleDiwanFollow(${d.id})">
+                ${d.is_followed ? '🔔 متابَع' : '+ متابعة'}
+              </button>
+            </div>
+          </div>
         </div>
       </div>`;
   }).join('');
@@ -16448,8 +16498,14 @@ async function openDiwanDetail(diwanId, { direct = false, resetTab = true } = {}
   if (direct) diwansState.openedDirect = true;
   diwansState.activeDiwanId = diwanId;
   if (resetTab) {
-    diwansState.detailTab = 'upcoming';
+    diwansState.detailTab = 'posts';
     diwansState.detailOccasionTypeId = null;
+    diwansState.postsCategory = '';
+    diwansState.postsPage = 1;
+    diwansState.postsTotalPages = 1;
+    diwansState.posts = [];
+    diwansState.openComments = {};
+    clearDiwanPostImage();
   }
   diwansState.detailLoading = true;
   diwansState.detailError = null;
@@ -16471,6 +16527,11 @@ async function openDiwanDetail(diwanId, { direct = false, resetTab = true } = {}
       throw new Error((data && data.message) || 'تعذّر تحميل صفحة الديوان');
     }
     diwansState.detail = data;
+    if (!diwansState.postsCategory) {
+      diwansState.posts = Array.isArray(data.posts) ? data.posts : [];
+      diwansState.postsPage = (data.posts_pagination && data.posts_pagination.page) || 1;
+      diwansState.postsTotalPages = (data.posts_pagination && data.posts_pagination.totalPages) || 1;
+    }
     const titleEl = document.getElementById('diwansScreenTitle');
     if (titleEl && data.diwan) titleEl.textContent = data.diwan.name;
   } catch (err) {
@@ -16484,8 +16545,11 @@ async function openDiwanDetail(diwanId, { direct = false, resetTab = true } = {}
 function switchDiwanTab(tab) {
   diwansState.detailTab = tab;
   if (tab === 'upcoming') diwansState.detailOccasionTypeId = null;
-  if (tab === 'albums') {
+  if (tab === 'albums' || tab === 'posts') {
     renderDiwanDetail();
+    if (tab === 'posts' && diwansState.activeDiwanId && !diwansState.posts.length) {
+      loadDiwanPosts({ reset: true });
+    }
     return;
   }
   if (diwansState.activeDiwanId) {
@@ -16599,29 +16663,33 @@ function renderDiwanDetail() {
   if (!data || !data.diwan) return;
   const d = data.diwan;
 
-  const placeLine = [d.town ? `📍 ${d.town}` : '', d.region_name || '', `${d.followers_count} متابع`].filter(Boolean).join(' · ');
+  const placeLine = [
+    d.town ? `📍 ${d.town}` : '',
+    d.region_name || '',
+    `${d.followers_count} متابع`,
+    d.engagement_score > 0 ? `⭐ ${d.engagement_score} نقطة تفاعل` : ''
+  ].filter(Boolean).join(' · ');
   heroEl.innerHTML = `
     <section class="diwan-hero-card">
-      <div class="diwan-hero-top">
-        ${diwanEmblemHtml(d, 74, true)}
+      ${diwanPosterHtml(d)}
+      <div class="diwan-hero-body">
         <div class="diwan-hero-meta">
           <div class="diwan-hero-title-row">
             <h2 class="diwan-hero-title">${escapeHtml(d.name)}</h2>
-            ${d.is_featured ? '<span class="diwan-badge-featured">★ مميّز</span>' : ''}
           </div>
           ${placeLine ? `<div class="diwan-hero-place">${escapeHtml(placeLine)}</div>` : ''}
           ${d.description ? `<p class="diwan-hero-bio">${escapeHtml(d.description)}</p>` : ''}
         </div>
-      </div>
-      <div class="diwan-hero-actions">
-        <button type="button" class="diwan-hero-btn ${d.is_followed ? 'is-followed' : 'is-primary'}" onclick="toggleDiwanFollow(${d.id})">
-          ${d.is_followed ? '🔔 أنت تتابع هذا الديوان' : '🔔 متابعة الديوان'}
-        </button>
-        <button type="button" class="diwan-hero-btn" onclick="shareDiwanLink()">
-          <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> مشاركة
-        </button>
-        ${d.waze_url ? `<a class="diwan-hero-btn" href="${escapeHtml(d.waze_url)}" target="_blank" rel="noopener"><i class="fa-brands fa-waze" aria-hidden="true"></i> موقع الديوان</a>` : ''}
-        ${d.can_manage_notices ? `<button type="button" class="diwan-hero-btn" onclick="toggleDiwanNoticeForm(true)"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> + تنويه</button>` : ''}
+        <div class="diwan-hero-actions">
+          <button type="button" class="diwan-hero-btn ${d.is_followed ? 'is-followed' : 'is-primary'}" onclick="toggleDiwanFollow(${d.id})">
+            ${d.is_followed ? '🔔 أنت تتابع هذا الديوان' : '🔔 متابعة الديوان'}
+          </button>
+          <button type="button" class="diwan-hero-btn" onclick="shareDiwanLink()">
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> مشاركة
+          </button>
+          ${d.waze_url ? `<a class="diwan-hero-btn" href="${escapeHtml(d.waze_url)}" target="_blank" rel="noopener"><i class="fa-brands fa-waze" aria-hidden="true"></i> موقع الديوان</a>` : ''}
+          ${d.can_manage_notices ? `<button type="button" class="diwan-hero-btn" onclick="toggleDiwanNoticeForm(true)"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> + تنويه</button>` : ''}
+        </div>
       </div>
     </section>`;
 
@@ -16645,7 +16713,7 @@ function renderDiwanDetail() {
     }
   }
 
-  ['upcoming', 'all', 'albums'].forEach(t => {
+  ['posts', 'upcoming', 'all', 'albums'].forEach(t => {
     const btn = document.getElementById('diwanTab' + t.charAt(0).toUpperCase() + t.slice(1));
     if (!btn) return;
     const active = diwansState.detailTab === t;
@@ -16665,6 +16733,11 @@ function renderDiwanDetail() {
       typesEl.hidden = true;
       typesEl.innerHTML = '';
     }
+  }
+
+  if (diwansState.detailTab === 'posts') {
+    renderDiwanMajlisTab(contentEl, d);
+    return;
   }
 
   if (diwansState.detailTab === 'albums') {
@@ -16700,4 +16773,362 @@ function renderDiwanDetail() {
     return;
   }
   contentEl.innerHTML = diwanEvents.map(ev => renderSingleEventCardHtml(ev)).join('');
+}
+
+function setDiwanPostCategoryFilter(cat) {
+  diwansState.postsCategory = cat || '';
+  loadDiwanPosts({ reset: true });
+}
+
+function selectDiwanComposerCategory(cat) {
+  diwansState.composerCategory = cat || 'general';
+  document.querySelectorAll('#diwanMajlisComposerCats .diwan-majlis-cat-btn').forEach(btn => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-cat') === diwansState.composerCategory);
+  });
+}
+
+function handleDiwanPostImageSelect(input) {
+  const file = input && input.files && input.files[0];
+  if (diwansState.postImagePreviewUrl) {
+    URL.revokeObjectURL(diwansState.postImagePreviewUrl);
+    diwansState.postImagePreviewUrl = null;
+  }
+  diwansState.postImageFile = file || null;
+  if (file) {
+    diwansState.postImagePreviewUrl = URL.createObjectURL(file);
+  }
+  renderDiwanDetail();
+}
+
+function clearDiwanPostImage() {
+  if (diwansState.postImagePreviewUrl) {
+    URL.revokeObjectURL(diwansState.postImagePreviewUrl);
+  }
+  diwansState.postImageFile = null;
+  diwansState.postImagePreviewUrl = null;
+  const input = document.getElementById('diwanPostImageInput');
+  if (input) input.value = '';
+}
+
+async function loadDiwanPosts({ reset = false } = {}) {
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId || diwansState.postsLoading) return;
+  if (reset) diwansState.postsPage = 1;
+  diwansState.postsLoading = true;
+  if (reset) renderDiwanDetail();
+  try {
+    const qs = new URLSearchParams();
+    qs.set('page', String(diwansState.postsPage));
+    qs.set('limit', '20');
+    if (diwansState.postsCategory) qs.set('category', diwansState.postsCategory);
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts?${qs.toString()}`);
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر تحميل مشاركات المجلس');
+    const incoming = Array.isArray(data.posts) ? data.posts : [];
+    diwansState.posts = reset ? incoming : [...diwansState.posts, ...incoming];
+    diwansState.postsTotalPages = (data.pagination && data.pagination.totalPages) || 1;
+  } catch (err) {
+    showToast(err.message || 'تعذّر تحميل مشاركات المجلس');
+  } finally {
+    diwansState.postsLoading = false;
+    renderDiwanDetail();
+  }
+}
+
+async function submitDiwanPost(event) {
+  event.preventDefault();
+  if (!(currentUser && authToken)) {
+    requireAuth({ type: 'diwan_post', diwanId: diwansState.activeDiwanId });
+    return;
+  }
+  const diwanId = diwansState.activeDiwanId;
+  const textarea = document.getElementById('diwanPostBodyInput');
+  const body = (textarea ? textarea.value : '').trim();
+  if (!diwanId || !body) {
+    showToast('اكتب نص المشاركة أولاً');
+    return;
+  }
+  const submitBtn = document.getElementById('diwanPostSubmitBtn');
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const fd = new FormData();
+    fd.append('category', diwansState.composerCategory || 'general');
+    fd.append('body', body);
+    if (diwansState.postImageFile) {
+      fd.append('image', diwansState.postImageFile);
+    }
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر نشر المشاركة');
+    if (textarea) textarea.value = '';
+    clearDiwanPostImage();
+    if (data.post) {
+      diwansState.posts = [data.post, ...diwansState.posts];
+    }
+    showToast(data.message || 'تم نشر المشاركة في مجلس الديوان');
+    renderDiwanDetail();
+  } catch (err) {
+    showToast(err.message || 'تعذّر نشر المشاركة');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+async function toggleDiwanPostReaction(postId, reactionType) {
+  if (!(currentUser && authToken)) {
+    requireAuth({ type: 'diwan_post', diwanId: diwansState.activeDiwanId });
+    return;
+  }
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}/react`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reaction_type: reactionType })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر التفاعل');
+    const target = diwansState.posts.find(p => p.id === postId);
+    if (target) {
+      target.my_reaction = data.my_reaction || null;
+      target.reactions = data.reactions || target.reactions;
+      target.total_reactions = Number(data.total_reactions || 0);
+    }
+    renderDiwanDetail();
+  } catch (err) {
+    showToast(err.message || 'تعذّر التفاعل');
+  }
+}
+
+async function toggleDiwanPostComments(postId) {
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId) return;
+  const entry = diwansState.openComments[postId];
+  if (entry && entry.open) {
+    entry.open = false;
+    renderDiwanDetail();
+    return;
+  }
+  diwansState.openComments[postId] = { open: true, loading: true, items: (entry && entry.items) || [] };
+  renderDiwanDetail();
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}/comments`);
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر تحميل التعليقات');
+    diwansState.openComments[postId] = {
+      open: true,
+      loading: false,
+      items: Array.isArray(data.comments) ? data.comments : []
+    };
+  } catch (err) {
+    diwansState.openComments[postId].loading = false;
+    showToast(err.message || 'تعذّر تحميل التعليقات');
+  }
+  renderDiwanDetail();
+}
+
+async function submitDiwanPostComment(event, postId) {
+  event.preventDefault();
+  if (!(currentUser && authToken)) {
+    requireAuth({ type: 'diwan_post', diwanId: diwansState.activeDiwanId });
+    return;
+  }
+  const diwanId = diwansState.activeDiwanId;
+  const input = document.getElementById(`diwanCommentInput_${postId}`);
+  const body = (input ? input.value : '').trim();
+  if (!diwanId || !body) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر إضافة التعليق');
+    if (input) input.value = '';
+    const state = diwansState.openComments[postId] || { open: true, loading: false, items: [] };
+    if (data.comment) state.items = [...state.items, data.comment];
+    diwansState.openComments[postId] = state;
+    const post = diwansState.posts.find(p => p.id === postId);
+    if (post) post.comments_count = Number(post.comments_count || 0) + 1;
+    renderDiwanDetail();
+  } catch (err) {
+    showToast(err.message || 'تعذّر إضافة التعليق');
+  }
+}
+
+async function deleteDiwanPostComment(postId, commentId) {
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}/comments/${commentId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر حذف التعليق');
+    const state = diwansState.openComments[postId];
+    if (state) state.items = state.items.filter(c => c.id !== commentId);
+    const post = diwansState.posts.find(p => p.id === postId);
+    if (post && post.comments_count > 0) post.comments_count -= 1;
+    renderDiwanDetail();
+  } catch (err) {
+    showToast(err.message || 'تعذّر حذف التعليق');
+  }
+}
+
+async function toggleDiwanPostPin(postId, nextPinned) {
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}/pin`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_pinned: nextPinned })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر تحديث التثبيت');
+    showToast(data.message || 'تم تحديث التثبيت');
+    await loadDiwanPosts({ reset: true });
+  } catch (err) {
+    showToast(err.message || 'تعذّر تحديث التثبيت');
+  }
+}
+
+async function deleteDiwanPost(postId) {
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر حذف المشاركة');
+    diwansState.posts = diwansState.posts.filter(p => p.id !== postId);
+    showToast('تم حذف المشاركة');
+    renderDiwanDetail();
+  } catch (err) {
+    showToast(err.message || 'تعذّر حذف المشاركة');
+  }
+}
+
+async function reportDiwanPost(postId) {
+  if (!(currentUser && authToken)) {
+    requireAuth({ type: 'diwan_post', diwanId: diwansState.activeDiwanId });
+    return;
+  }
+  const diwanId = diwansState.activeDiwanId;
+  if (!diwanId) return;
+  try {
+    const res = await apiFetch(`/api/diwans/${diwanId}/posts/${postId}/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error((data && data.message) || 'تعذّر إرسال البلاغ');
+    if (data.hidden) {
+      diwansState.posts = diwansState.posts.filter(p => p.id !== postId);
+    }
+    showToast(data.message || 'تم استلام البلاغ');
+    renderDiwanDetail();
+  } catch (err) {
+    showToast(err.message || 'تعذّر إرسال البلاغ');
+  }
+}
+
+function renderDiwanMajlisTab(contentEl, diwan) {
+  const loggedIn = Boolean(currentUser && authToken);
+  const catFilterHtml = `
+    <div class="diwan-majlis-cats">
+      <button type="button" class="diwan-majlis-cat-btn${!diwansState.postsCategory ? ' is-active' : ''}" onclick="setDiwanPostCategoryFilter('')">الكل</button>
+      ${DIWAN_POST_CATEGORIES_UI.map(c => `
+        <button type="button" class="diwan-majlis-cat-btn${diwansState.postsCategory === c.key ? ' is-active' : ''}" onclick="setDiwanPostCategoryFilter('${c.key}')">${escapeHtml(c.label)}</button>`).join('')}
+    </div>`;
+
+  const composerHtml = loggedIn ? `
+    <form class="diwan-majlis-composer" onsubmit="submitDiwanPost(event)">
+      <div id="diwanMajlisComposerCats" class="diwan-majlis-cats">
+        ${DIWAN_POST_CATEGORIES_UI.map(c => `
+          <button type="button" class="diwan-majlis-cat-btn${diwansState.composerCategory === c.key ? ' is-active' : ''}" data-cat="${c.key}" onclick="selectDiwanComposerCategory('${c.key}')">${escapeHtml(c.label)}</button>`).join('')}
+      </div>
+      <textarea id="diwanPostBodyInput" rows="3" maxlength="1500" placeholder="شارك تهنئة، دعوة جلسة، أو ذكرى جميلة في مجلس ${escapeHtml(diwan.name || 'العائلة')}..."></textarea>
+      ${diwansState.postImagePreviewUrl ? `
+        <div class="diwan-post-preview-wrap">
+          <img src="${escapeHtml(diwansState.postImagePreviewUrl)}" alt="معاينة الصورة">
+          <button type="button" class="diwan-post-preview-clear" onclick="clearDiwanPostImage(); renderDiwanDetail();" aria-label="إزالة الصورة">×</button>
+        </div>` : ''}
+      <div class="diwan-majlis-composer-foot">
+        <label class="diwan-post-img-label">
+          <i class="fa-regular fa-image" aria-hidden="true"></i> إرفاق صورة
+          <input type="file" id="diwanPostImageInput" accept="image/*" hidden onchange="handleDiwanPostImageSelect(this)">
+        </label>
+        <button type="submit" id="diwanPostSubmitBtn" class="diwan-post-submit-btn">نشر في المجلس</button>
+      </div>
+    </form>` : `
+    <div class="diwan-majlis-composer">
+      <div class="diwans-state-box" style="border:none;padding:10px 6px;">
+        <div>سجّل دخولك لمشاركة التهاني والذكريات والتفاعل في مجلس العائلة.</div>
+        <button type="button" class="diwans-retry-btn" onclick="requireAuth({ type: 'diwan_post', diwanId: ${diwan.id} })">تسجيل الدخول</button>
+      </div>
+    </div>`;
+
+  let postsHtml = '';
+  if (diwansState.postsLoading && !diwansState.posts.length) {
+    postsHtml = '<div class="diwans-state-box">جاري تحميل مجلس الديوان...</div>';
+  } else if (!diwansState.posts.length) {
+    postsHtml = '<div class="diwans-state-box">المجلس بانتظار أول مشاركة — ابدأ بتهنئة أو كلمة طيبة للعائلة!</div>';
+  } else {
+    postsHtml = diwansState.posts.map(p => {
+      const catLabel = DIWAN_POST_CATEGORY_MAP[p.category] || '💬 عام';
+      const initial = (p.author_name || 'م').trim().charAt(0) || 'م';
+      const cState = diwansState.openComments[p.id];
+      const reactions = p.reactions || {};
+      const dateStr = p.created_at ? String(p.created_at).slice(0, 10) : '';
+      return `
+        <article class="diwan-post-card${p.is_pinned ? ' is-pinned' : ''}">
+          <div class="diwan-post-head">
+            <div class="diwan-post-author">
+              <span class="diwan-post-avatar">${escapeHtml(initial)}</span>
+              <div>
+                <div class="diwan-post-author-name">${escapeHtml(p.author_name || 'عضو')}${p.is_pinned ? ' 📌' : ''}</div>
+                <div class="diwan-post-meta">${escapeHtml(dateStr)}</div>
+              </div>
+            </div>
+            <div class="diwan-post-actions">
+              <span class="diwan-post-cat-pill">${escapeHtml(catLabel)}</span>
+              ${p.can_pin ? `<button type="button" class="diwan-post-icon-btn" onclick="toggleDiwanPostPin(${p.id}, ${!p.is_pinned})" title="${p.is_pinned ? 'إلغاء التثبيت' : 'تثبيت'}"><i class="fa-solid fa-thumbtack"></i></button>` : ''}
+              ${p.can_delete ? `<button type="button" class="diwan-post-icon-btn" onclick="deleteDiwanPost(${p.id})" title="حذف"><i class="fa-solid fa-trash"></i></button>` : ''}
+              ${(!p.can_delete && loggedIn) ? `<button type="button" class="diwan-post-icon-btn" onclick="reportDiwanPost(${p.id})" title="إبلاغ"><i class="fa-regular fa-flag"></i></button>` : ''}
+            </div>
+          </div>
+          <div class="diwan-post-body">${escapeHtml(p.body || '')}</div>
+          ${p.image_url ? `<img class="diwan-post-img" src="${escapeHtml(p.image_url)}" alt="صورة المشاركة" loading="lazy">` : ''}
+          <div class="diwan-post-reactions">
+            ${DIWAN_POST_REACTIONS_UI.map(r => {
+              const cnt = Number(reactions[r.type] || 0);
+              const active = p.my_reaction === r.type;
+              return `<button type="button" class="diwan-react-btn${active ? ' is-active' : ''}" onclick="toggleDiwanPostReaction(${p.id}, '${r.type}')">${r.label}${cnt > 0 ? ` (${cnt})` : ''}</button>`;
+            }).join('')}
+            <button type="button" class="diwan-comment-toggle" onclick="toggleDiwanPostComments(${p.id})">💬 ${p.comments_count || 0}</button>
+          </div>
+          ${(cState && cState.open) ? `
+            <div class="diwan-comments-drawer">
+              ${cState.loading ? '<div class="diwan-post-meta">جاري تحميل التعليقات...</div>' : ''}
+              ${(cState.items || []).map(cm => `
+                <div class="diwan-comment-row">
+                  <div><strong>${escapeHtml(cm.author_name || 'عضو')}:</strong> ${escapeHtml(cm.body || '')}</div>
+                  ${cm.can_delete ? `<button type="button" class="diwan-post-icon-btn" onclick="deleteDiwanPostComment(${p.id}, ${cm.id})" aria-label="حذف التعليق"><i class="fa-solid fa-trash"></i></button>` : ''}
+                </div>`).join('')}
+              <form class="diwan-comment-form" onsubmit="submitDiwanPostComment(event, ${p.id})">
+                <input type="text" id="diwanCommentInput_${p.id}" maxlength="500" placeholder="اكتب تعليقاً...">
+                <button type="submit">إرسال</button>
+              </form>
+            </div>` : ''}
+        </article>`;
+    }).join('');
+  }
+
+  const loadMoreHtml = (diwansState.postsPage < diwansState.postsTotalPages)
+    ? '<div class="diwans-load-more-wrap"><button type="button" class="diwans-load-more-btn" onclick="diwansState.postsPage += 1; loadDiwanPosts({ reset: false });">عرض مشاركات أقدم</button></div>'
+    : '';
+
+  contentEl.innerHTML = `${composerHtml}${catFilterHtml}${postsHtml}${loadMoreHtml}`;
 }

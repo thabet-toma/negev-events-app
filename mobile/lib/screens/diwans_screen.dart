@@ -30,6 +30,7 @@ class _DiwansScreenState extends State<DiwansScreen> {
   Pagination? _pagination;
   String? _town;
   bool _followedOnly = false;
+  String _sort = 'engagement';
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
@@ -75,6 +76,7 @@ class _DiwansScreenState extends State<DiwansScreen> {
         search: _search.text.trim(),
         town: _town,
         followedOnly: _followedOnly,
+        sort: _sort,
         page: page,
         limit: 30,
       );
@@ -224,8 +226,44 @@ class _DiwansScreenState extends State<DiwansScreen> {
               ],
             ],
           ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _sortChip('engagement', '🏆 الأكثر تفاعلاً'),
+                const SizedBox(width: 6),
+                _sortChip('upcoming', '📅 مناسبات قادمة'),
+                const SizedBox(width: 6),
+                _sortChip('followers', '👥 الأكثر متابعة'),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _sortChip(String value, String label) {
+    final selected = _sort == value;
+    return ChoiceChip(
+      key: Key('diwans_sort_$value'),
+      label: Text(label),
+      selected: selected,
+      selectedColor: const Color(0xFF0C1B2A),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: selected ? const Color(0xFFF4D57B) : null,
+      ),
+      side: BorderSide(
+        color: selected ? const Color(0xFFD4AF37) : context.c.line,
+      ),
+      onSelected: (_) {
+        if (_sort == value) return;
+        setState(() => _sort = value);
+        _load();
+      },
     );
   }
 
@@ -325,136 +363,123 @@ class _DiwanRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final highlighted = diwan.isMostActive || diwan.isFeatured;
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: context.c.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: diwan.isFeatured
-              ? const Color(0xFFD4AF37)
-              : context.c.line,
-          width: diwan.isFeatured ? 1.4 : 1,
+          color: highlighted ? const Color(0xFFD4AF37) : context.c.line,
+          width: highlighted ? 1.6 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: InkWell(
         key: Key('diwan_row_${diwan.id}'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              DiwanEmblem(coverUrl: diwan.coverUrl, size: 64, borderRadius: 14),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            diwan.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              color: context.c.ink,
-                            ),
-                          ),
-                        ),
-                        if (diwan.activeNoticesCount > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.c.goldWash,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: context.c.gold),
-                            ),
-                            child: Text(
-                              'تنويه',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: context.c.ink,
-                              ),
-                            ),
-                          ),
-                      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+              child: DiwanPosterCard(
+                diwan: diwan,
+                borderRadius: 0,
+                compact: true,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (diwan.description != null &&
+                      diwan.description!.trim().isNotEmpty) ...[
+                    Text(
+                      diwan.description!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.c.inkSoft,
+                        height: 1.45,
+                      ),
                     ),
-                    if (diwan.town != null && diwan.town!.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                    const SizedBox(height: 8),
+                  ],
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    children: [
+                      if (diwan.upcomingCount > 0)
+                        _statPill(
+                          context,
+                          '🎉 قادمة: ${diwan.upcomingCount}',
+                          highlighted: true,
+                        ),
+                      _statPill(context, '📅 المناسبات: ${diwan.totalEventsCount}'),
+                      _statPill(context, '💬 المجلس: ${diwan.postsCount}'),
+                      if (diwan.albumsCount > 0)
+                        _statPill(context, '📸 الألبومات: ${diwan.albumsCount}'),
+                      if (diwan.followersCount > 0)
+                        _statPill(context, '👥 ${diwan.followersCount} متابع'),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
                       Text(
-                        diwan.town!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        'دخول الديوان والمجلس ‹',
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: context.c.inkSoft,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w800,
+                          color: context.c.ink,
+                        ),
+                      ),
+                      const Spacer(),
+                      OutlinedButton(
+                        key: Key('diwan_row_follow_${diwan.id}'),
+                        onPressed: onFollowTap,
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          backgroundColor: diwan.isFollowed
+                              ? const Color(0xFF0C1B2A)
+                              : Colors.transparent,
+                          foregroundColor: diwan.isFollowed
+                              ? const Color(0xFFF4D57B)
+                              : context.c.ink,
+                          side: BorderSide(
+                            color: diwan.isFollowed
+                                ? const Color(0xFFD4AF37)
+                                : context.c.line,
+                          ),
+                        ),
+                        child: Text(
+                          diwan.isFollowed ? '🔔 متابَع' : '+ متابعة',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (diwan.upcomingCount > 0)
-                          _statPill(
-                            context,
-                            'قادمة: ${diwan.upcomingCount}',
-                            highlighted: true,
-                          ),
-                        _statPill(context, 'المناسبات: ${diwan.totalEventsCount}'),
-                        if (diwan.albumsCount > 0)
-                          _statPill(context, 'الألبومات: ${diwan.albumsCount}'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                key: Key('diwan_row_follow_${diwan.id}'),
-                onPressed: onFollowTap,
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  backgroundColor: diwan.isFollowed
-                      ? const Color(0xFF0C1B2A)
-                      : Colors.transparent,
-                  foregroundColor: diwan.isFollowed
-                      ? const Color(0xFFF4D57B)
-                      : context.c.ink,
-                  side: BorderSide(
-                    color: diwan.isFollowed
-                        ? const Color(0xFFD4AF37)
-                        : context.c.line,
                   ),
-                ),
-                child: Text(
-                  diwan.isFollowed ? 'متابَع' : 'متابعة',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

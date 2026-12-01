@@ -3,7 +3,7 @@
 > **مولَّد من `server/scripts/build-index.js` — لا تحرّره بيدك؛ شغّل `npm run index:build`.**
 > ملحق `INDEX.md`: صادرات الخدمات، وخطوات الترحيل، ودوال الويب، والموبايل، ومتغيرات البيئة.
 
-## ١. صادرات الخدمات — 438 تصديراً في 31 خدمة
+## ١. صادرات الخدمات — 453 تصديراً في 32 خدمة
 
 كل خدمة تُصدِّر كائن `module.exports = { ... }` بنمط واحد؛ الأسماء كما هي في الملف مع سطرها.
 
@@ -131,25 +131,40 @@
 | `storeUploadedImage` | `server/src/services/cloudinary.service.js:315` |
 | `uploadBuffer` | `server/src/services/cloudinary.service.js:316` |
 | `forwardedPublicId` | `server/src/services/cloudinary.service.js:317` |
-| `resolveOrCreateForEvent` | `server/src/services/diwans.service.js:944` |
-| `syncEventDiwan` | `server/src/services/diwans.service.js:945` |
-| `listPublicDiwans` | `server/src/services/diwans.service.js:946` |
-| `getPublicDiwan` | `server/src/services/diwans.service.js:947` |
-| `followDiwan` | `server/src/services/diwans.service.js:948` |
-| `unfollowDiwan` | `server/src/services/diwans.service.js:949` |
-| `listMyManagedDiwans` | `server/src/services/diwans.service.js:950` |
-| `createNotice` | `server/src/services/diwans.service.js:951` |
-| `updateNotice` | `server/src/services/diwans.service.js:952` |
-| `deleteNotice` | `server/src/services/diwans.service.js:953` |
-| `listAdminDiwans` | `server/src/services/diwans.service.js:954` |
-| `createAdminDiwan` | `server/src/services/diwans.service.js:955` |
-| `updateAdminDiwan` | `server/src/services/diwans.service.js:956` |
-| `updateAdminDiwanCover` | `server/src/services/diwans.service.js:957` |
-| `linkDiwanManager` | `server/src/services/diwans.service.js:958` |
-| `mergeDiwans` | `server/src/services/diwans.service.js:959` |
-| `deleteAdminDiwan` | `server/src/services/diwans.service.js:960` |
-| `listSitemapDiwans` | `server/src/services/diwans.service.js:961` |
-| `getShareDiwan` | `server/src/services/diwans.service.js:962` |
+| `WIDTH` | `server/src/services/diwanCard.service.js:307` |
+| `HEIGHT` | `server/src/services/diwanCard.service.js:308` |
+| `DIWAN_CARD_PALETTES` | `server/src/services/diwanCard.service.js:309` |
+| `renderDiwanCard` | `server/src/services/diwanCard.service.js:310` |
+| `getOrRenderDiwanCard` | `server/src/services/diwanCard.service.js:311` |
+| `resolveOrCreateForEvent` | `server/src/services/diwans.service.js:1403` |
+| `syncEventDiwan` | `server/src/services/diwans.service.js:1404` |
+| `listPublicDiwans` | `server/src/services/diwans.service.js:1405` |
+| `getPublicDiwan` | `server/src/services/diwans.service.js:1406` |
+| `getDiwanForCard` | `server/src/services/diwans.service.js:1407` |
+| `followDiwan` | `server/src/services/diwans.service.js:1408` |
+| `unfollowDiwan` | `server/src/services/diwans.service.js:1409` |
+| `listMyManagedDiwans` | `server/src/services/diwans.service.js:1410` |
+| `createNotice` | `server/src/services/diwans.service.js:1411` |
+| `updateNotice` | `server/src/services/diwans.service.js:1412` |
+| `deleteNotice` | `server/src/services/diwans.service.js:1413` |
+| `listDiwanPosts` | `server/src/services/diwans.service.js:1414` |
+| `createDiwanPost` | `server/src/services/diwans.service.js:1415` |
+| `toggleDiwanPostReaction` | `server/src/services/diwans.service.js:1416` |
+| `listDiwanPostComments` | `server/src/services/diwans.service.js:1417` |
+| `createDiwanPostComment` | `server/src/services/diwans.service.js:1418` |
+| `deleteDiwanPostComment` | `server/src/services/diwans.service.js:1419` |
+| `toggleDiwanPostPin` | `server/src/services/diwans.service.js:1420` |
+| `deleteDiwanPost` | `server/src/services/diwans.service.js:1421` |
+| `reportDiwanPost` | `server/src/services/diwans.service.js:1422` |
+| `listAdminDiwans` | `server/src/services/diwans.service.js:1423` |
+| `createAdminDiwan` | `server/src/services/diwans.service.js:1424` |
+| `updateAdminDiwan` | `server/src/services/diwans.service.js:1425` |
+| `updateAdminDiwanCover` | `server/src/services/diwans.service.js:1426` |
+| `linkDiwanManager` | `server/src/services/diwans.service.js:1427` |
+| `mergeDiwans` | `server/src/services/diwans.service.js:1428` |
+| `deleteAdminDiwan` | `server/src/services/diwans.service.js:1429` |
+| `listSitemapDiwans` | `server/src/services/diwans.service.js:1430` |
+| `getShareDiwan` | `server/src/services/diwans.service.js:1431` |
 | `CARD_COLUMNS` | `server/src/services/eventCards.service.js:202` |
 | `CARD_FOLDER` | `server/src/services/eventCards.service.js:203` |
 | `getCardEvent` | `server/src/services/eventCards.service.js:204` |
@@ -448,7 +463,7 @@
 | `updateVillage` | `server/src/services/villages.service.js:290` |
 | `deleteVillage` | `server/src/services/villages.service.js:291` |
 
-## ٢. خطوات الترحيل — 70 مدخلاً
+## ٢. خطوات الترحيل — 71 مدخلاً
 
 تُطبَّق بالترتيب بعد `schema.sql`؛ لا تُعدَّل خطوة قديمة، تُضاف خطوة جديدة في آخر `steps`. و5 من المدخلات أسماء أنواع مناسبات مزروعة داخل خطوة، ليست خطوات مستقلة.
 
@@ -524,8 +539,9 @@
 | `add-quote-requests-2026-11` | `server/src/db/dataMigrations.js:2860` |
 | `normalize-service-category-icons-2026-11` | `server/src/db/dataMigrations.js:2899` |
 | `add-diwans-2026-12` | `server/src/db/dataMigrations.js:2968` |
+| `add-diwan-majlis-posts-2026-12` | `server/src/db/dataMigrations.js:3114` |
 
-## ٣. الويب — 1251 دالة عليا
+## ٣. الويب — 1268 دالة عليا
 
 الدوال العليا في `web/*.js` وحدها، مجموعة بالملف ثم السطر. لا استيراد ولا خطوة بناء.
 
@@ -1735,31 +1751,48 @@
 | `shareStickerToWhatsApp` | `web/app.js:16096` |
 | `showToast` | `web/app.js:16108` |
 | `escapeHtml` | `web/app.js:16126` |
-| `diwanEmblemHtml` | `web/app.js:16162` |
-| `populateDiwanTownSelect` | `web/app.js:16187` |
-| `ensureDiwansScreenOpen` | `web/app.js:16199` |
-| `openDiwansPage` | `web/app.js:16210` |
-| `closeDiwansScreen` | `web/app.js:16220` |
-| `handleDiwansKeydown` | `web/app.js:16228` |
-| `handleDiwansBack` | `web/app.js:16240` |
-| `showDiwansListView` | `web/app.js:16254` |
-| `handleDiwansSearch` | `web/app.js:16264` |
-| `clearDiwansSearch` | `web/app.js:16272` |
-| `handleDiwansTownChange` | `web/app.js:16278` |
-| `toggleDiwansFollowedOnly` | `web/app.js:16283` |
-| `loadDiwansList` | `web/app.js:16297` |
-| `loadMoreDiwans` | `web/app.js:16331` |
-| `renderDiwansList` | `web/app.js:16337` |
-| `toggleDiwanFollow` | `web/app.js:16407` |
-| `openDiwanFromEventPage` | `web/app.js:16441` |
-| `openDiwanDetail` | `web/app.js:16446` |
-| `switchDiwanTab` | `web/app.js:16484` |
-| `filterDiwanOccasionType` | `web/app.js:16496` |
-| `toggleDiwanNoticeForm` | `web/app.js:16503` |
-| `submitDiwanNotice` | `web/app.js:16513` |
-| `deleteDiwanNotice` | `web/app.js:16543` |
-| `shareDiwanLink` | `web/app.js:16558` |
-| `renderDiwanDetail` | `web/app.js:16571` |
+| `diwanCardImgUrl` | `web/app.js:16187` |
+| `diwanRankBadgeHtml` | `web/app.js:16196` |
+| `diwanPosterHtml` | `web/app.js:16208` |
+| `populateDiwanTownSelect` | `web/app.js:16228` |
+| `ensureDiwansScreenOpen` | `web/app.js:16240` |
+| `openDiwansPage` | `web/app.js:16251` |
+| `closeDiwansScreen` | `web/app.js:16261` |
+| `handleDiwansKeydown` | `web/app.js:16269` |
+| `handleDiwansBack` | `web/app.js:16281` |
+| `showDiwansListView` | `web/app.js:16295` |
+| `handleDiwansSearch` | `web/app.js:16305` |
+| `clearDiwansSearch` | `web/app.js:16313` |
+| `handleDiwansTownChange` | `web/app.js:16319` |
+| `toggleDiwansFollowedOnly` | `web/app.js:16324` |
+| `setDiwansSort` | `web/app.js:16338` |
+| `loadDiwansList` | `web/app.js:16349` |
+| `loadMoreDiwans` | `web/app.js:16384` |
+| `renderDiwansList` | `web/app.js:16390` |
+| `toggleDiwanFollow` | `web/app.js:16457` |
+| `openDiwanFromEventPage` | `web/app.js:16491` |
+| `openDiwanDetail` | `web/app.js:16496` |
+| `switchDiwanTab` | `web/app.js:16545` |
+| `filterDiwanOccasionType` | `web/app.js:16560` |
+| `toggleDiwanNoticeForm` | `web/app.js:16567` |
+| `submitDiwanNotice` | `web/app.js:16577` |
+| `deleteDiwanNotice` | `web/app.js:16607` |
+| `shareDiwanLink` | `web/app.js:16622` |
+| `renderDiwanDetail` | `web/app.js:16635` |
+| `setDiwanPostCategoryFilter` | `web/app.js:16778` |
+| `selectDiwanComposerCategory` | `web/app.js:16783` |
+| `handleDiwanPostImageSelect` | `web/app.js:16790` |
+| `clearDiwanPostImage` | `web/app.js:16803` |
+| `loadDiwanPosts` | `web/app.js:16813` |
+| `submitDiwanPost` | `web/app.js:16838` |
+| `toggleDiwanPostReaction` | `web/app.js:16878` |
+| `toggleDiwanPostComments` | `web/app.js:16905` |
+| `submitDiwanPostComment` | `web/app.js:16932` |
+| `deleteDiwanPostComment` | `web/app.js:16962` |
+| `toggleDiwanPostPin` | `web/app.js:16979` |
+| `deleteDiwanPost` | `web/app.js:16997` |
+| `reportDiwanPost` | `web/app.js:17012` |
+| `renderDiwanMajlisTab` | `web/app.js:17037` |
 | `isoLocalDay` | `web/occasionForm.js:28` |
 | `fetchActiveOccasionTypes` | `web/occasionForm.js:33` |
 | `addHonoreeRow` | `web/occasionForm.js:47` |
@@ -1779,11 +1812,11 @@
 | `isProxied` | `web/serve.js:47` |
 | `proxy` | `web/serve.js:53` |
 | `serveStatic` | `web/serve.js:93` |
-| `isShellAsset` | `web/sw.js:118` |
-| `networkFirstNavigation` | `web/sw.js:192` |
-| `cacheFirstShell` | `web/sw.js:211` |
+| `isShellAsset` | `web/sw.js:121` |
+| `networkFirstNavigation` | `web/sw.js:195` |
+| `cacheFirstShell` | `web/sw.js:214` |
 
-## ٤. الموبايل — 385 عنصراً عاماً (مختصر)
+## ٤. الموبايل — 400 عنصراً عاماً (مختصر)
 
 الكلاسات والأعضاء العامة في `mobile/lib/api/negev_api.dart` و`mobile/lib/models/*.dart`؛ الشاشات في `mobile/lib/screens/`.
 
@@ -1908,48 +1941,57 @@
 | `homeWelcome` | `mobile/lib/api/negev_api.dart:1962` |
 | `recordAnalyticsEvent` | `mobile/lib/api/negev_api.dart:1992` |
 | `listDiwans` | `mobile/lib/api/negev_api.dart:2014` |
-| `getDiwan` | `mobile/lib/api/negev_api.dart:2045` |
-| `followDiwan` | `mobile/lib/api/negev_api.dart:2062` |
-| `unfollowDiwan` | `mobile/lib/api/negev_api.dart:2071` |
-| `createDiwanNotice` | `mobile/lib/api/negev_api.dart:2080` |
-| `deleteDiwanNotice` | `mobile/lib/api/negev_api.dart:2102` |
-| `EventsPage` | `mobile/lib/api/negev_api.dart:2127` |
-| `CalendarDay` | `mobile/lib/api/negev_api.dart:2142` |
-| `CalendarDay.fromJson` | `mobile/lib/api/negev_api.dart:2148` |
-| `TownCoordinate` | `mobile/lib/api/negev_api.dart:2158` |
-| `Village` | `mobile/lib/api/negev_api.dart:2167` |
-| `Village.fromJson` | `mobile/lib/api/negev_api.dart:2188` |
-| `Region` | `mobile/lib/api/negev_api.dart:2214` |
-| `Region.soonFromJson` | `mobile/lib/api/negev_api.dart:2250` |
-| `Region.fromJson` | `mobile/lib/api/negev_api.dart:2262` |
-| `PlacesCatalog` | `mobile/lib/api/negev_api.dart:2296` |
-| `activeRegions (get)` | `mobile/lib/api/negev_api.dart:2326` |
-| `PlacesCatalog.fallback` | `mobile/lib/api/negev_api.dart:2330` |
-| `EventSubmissionResult` | `mobile/lib/api/negev_api.dart:2334` |
-| `EventUpdateResult` | `mobile/lib/api/negev_api.dart:2355` |
-| `isCritical (get)` | `mobile/lib/api/negev_api.dart:2368` |
-| `AppRelease` | `mobile/lib/api/negev_api.dart:2372` |
-| `AppRelease.fromJson` | `mobile/lib/api/negev_api.dart:2385` |
-| `CardTemplate` | `mobile/lib/api/negev_api.dart:2403` |
-| `CardTemplate.fromJson` | `mobile/lib/api/negev_api.dart:2426` |
-| `isSolemn (get)` | `mobile/lib/api/negev_api.dart:2445` |
-| `CardTemplateColor` | `mobile/lib/api/negev_api.dart:2450` |
-| `CardTemplateColor.fromJson` | `mobile/lib/api/negev_api.dart:2456` |
-| `CardSize` | `mobile/lib/api/negev_api.dart:2465` |
-| `CardSize.fromJson` | `mobile/lib/api/negev_api.dart:2482` |
-| `aspectRatio (get)` | `mobile/lib/api/negev_api.dart:2502` |
-| `CardFont` | `mobile/lib/api/negev_api.dart:2512` |
-| `CardFont.fromJson` | `mobile/lib/api/negev_api.dart:2519` |
-| `CardStudioCatalog` | `mobile/lib/api/negev_api.dart:2527` |
-| `CardStudioCatalog.fromJson` | `mobile/lib/api/negev_api.dart:2540` |
-| `templatesForTone` | `mobile/lib/api/negev_api.dart:2571` |
-| `templateByKey` | `mobile/lib/api/negev_api.dart:2576` |
-| `sizeByKey` | `mobile/lib/api/negev_api.dart:2583` |
-| `fontByKey` | `mobile/lib/api/negev_api.dart:2590` |
-| `EventCardItem` | `mobile/lib/api/negev_api.dart:2600` |
-| `EventCardItem.fromJson` | `mobile/lib/api/negev_api.dart:2619` |
-| `CardSaveResult` | `mobile/lib/api/negev_api.dart:2634` |
-| `CardSaveResult.fromJson` | `mobile/lib/api/negev_api.dart:2640` |
+| `getDiwan` | `mobile/lib/api/negev_api.dart:2047` |
+| `followDiwan` | `mobile/lib/api/negev_api.dart:2064` |
+| `unfollowDiwan` | `mobile/lib/api/negev_api.dart:2073` |
+| `createDiwanNotice` | `mobile/lib/api/negev_api.dart:2082` |
+| `deleteDiwanNotice` | `mobile/lib/api/negev_api.dart:2104` |
+| `listDiwanPosts` | `mobile/lib/api/negev_api.dart:2108` |
+| `createDiwanPost` | `mobile/lib/api/negev_api.dart:2131` |
+| `toggleDiwanPostReaction` | `mobile/lib/api/negev_api.dart:2151` |
+| `listDiwanPostComments` | `mobile/lib/api/negev_api.dart:2176` |
+| `createDiwanPostComment` | `mobile/lib/api/negev_api.dart:2187` |
+| `deleteDiwanPostComment` | `mobile/lib/api/negev_api.dart:2202` |
+| `toggleDiwanPostPin` | `mobile/lib/api/negev_api.dart:2209` |
+| `deleteDiwanPost` | `mobile/lib/api/negev_api.dart:2222` |
+| `reportDiwanPost` | `mobile/lib/api/negev_api.dart:2226` |
+| `EventsPage` | `mobile/lib/api/negev_api.dart:2266` |
+| `CalendarDay` | `mobile/lib/api/negev_api.dart:2281` |
+| `CalendarDay.fromJson` | `mobile/lib/api/negev_api.dart:2287` |
+| `TownCoordinate` | `mobile/lib/api/negev_api.dart:2297` |
+| `Village` | `mobile/lib/api/negev_api.dart:2306` |
+| `Village.fromJson` | `mobile/lib/api/negev_api.dart:2327` |
+| `Region` | `mobile/lib/api/negev_api.dart:2353` |
+| `Region.soonFromJson` | `mobile/lib/api/negev_api.dart:2389` |
+| `Region.fromJson` | `mobile/lib/api/negev_api.dart:2401` |
+| `PlacesCatalog` | `mobile/lib/api/negev_api.dart:2435` |
+| `activeRegions (get)` | `mobile/lib/api/negev_api.dart:2465` |
+| `PlacesCatalog.fallback` | `mobile/lib/api/negev_api.dart:2469` |
+| `EventSubmissionResult` | `mobile/lib/api/negev_api.dart:2473` |
+| `EventUpdateResult` | `mobile/lib/api/negev_api.dart:2494` |
+| `isCritical (get)` | `mobile/lib/api/negev_api.dart:2507` |
+| `AppRelease` | `mobile/lib/api/negev_api.dart:2511` |
+| `AppRelease.fromJson` | `mobile/lib/api/negev_api.dart:2524` |
+| `CardTemplate` | `mobile/lib/api/negev_api.dart:2542` |
+| `CardTemplate.fromJson` | `mobile/lib/api/negev_api.dart:2565` |
+| `isSolemn (get)` | `mobile/lib/api/negev_api.dart:2584` |
+| `CardTemplateColor` | `mobile/lib/api/negev_api.dart:2589` |
+| `CardTemplateColor.fromJson` | `mobile/lib/api/negev_api.dart:2595` |
+| `CardSize` | `mobile/lib/api/negev_api.dart:2604` |
+| `CardSize.fromJson` | `mobile/lib/api/negev_api.dart:2621` |
+| `aspectRatio (get)` | `mobile/lib/api/negev_api.dart:2641` |
+| `CardFont` | `mobile/lib/api/negev_api.dart:2651` |
+| `CardFont.fromJson` | `mobile/lib/api/negev_api.dart:2658` |
+| `CardStudioCatalog` | `mobile/lib/api/negev_api.dart:2666` |
+| `CardStudioCatalog.fromJson` | `mobile/lib/api/negev_api.dart:2679` |
+| `templatesForTone` | `mobile/lib/api/negev_api.dart:2710` |
+| `templateByKey` | `mobile/lib/api/negev_api.dart:2715` |
+| `sizeByKey` | `mobile/lib/api/negev_api.dart:2722` |
+| `fontByKey` | `mobile/lib/api/negev_api.dart:2729` |
+| `EventCardItem` | `mobile/lib/api/negev_api.dart:2739` |
+| `EventCardItem.fromJson` | `mobile/lib/api/negev_api.dart:2758` |
+| `CardSaveResult` | `mobile/lib/api/negev_api.dart:2773` |
+| `CardSaveResult.fromJson` | `mobile/lib/api/negev_api.dart:2779` |
 | `EventAlbum` | `mobile/lib/models/album.dart:4` |
 | `hasEvent (get)` | `mobile/lib/models/album.dart:53` |
 | `contextLine (get)` | `mobile/lib/models/album.dart:58` |
@@ -1980,11 +2022,17 @@
 | `DiwanNotice` | `mobile/lib/models/diwan.dart:30` |
 | `DiwanNotice.fromJson` | `mobile/lib/models/diwan.dart:51` |
 | `DiwanSummary` | `mobile/lib/models/diwan.dart:66` |
-| `copyWithFollow` | `mobile/lib/models/diwan.dart:111` |
-| `DiwanSummary.fromJson` | `mobile/lib/models/diwan.dart:138` |
-| `DiwanDetail` | `mobile/lib/models/diwan.dart:166` |
-| `DiwanDetail.fromJson` | `mobile/lib/models/diwan.dart:184` |
-| `DiwansPage` | `mobile/lib/models/diwan.dart:239` |
+| `copyWithFollow` | `mobile/lib/models/diwan.dart:123` |
+| `DiwanSummary.fromJson` | `mobile/lib/models/diwan.dart:156` |
+| `DiwanPost` | `mobile/lib/models/diwan.dart:192` |
+| `copyWith` | `mobile/lib/models/diwan.dart:229` |
+| `DiwanPost.fromJson` | `mobile/lib/models/diwan.dart:256` |
+| `DiwanPostComment` | `mobile/lib/models/diwan.dart:286` |
+| `DiwanPostComment.fromJson` | `mobile/lib/models/diwan.dart:307` |
+| `DiwanPostsPage` | `mobile/lib/models/diwan.dart:321` |
+| `DiwanDetail` | `mobile/lib/models/diwan.dart:334` |
+| `DiwanDetail.fromJson` | `mobile/lib/models/diwan.dart:357` |
+| `DiwansPage` | `mobile/lib/models/diwan.dart:427` |
 | `label (get)` | `mobile/lib/models/event.dart:28` |
 | `fromWire` | `mobile/lib/models/event.dart:35` |
 | `Event` | `mobile/lib/models/event.dart:45` |

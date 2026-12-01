@@ -295,6 +295,11 @@ const PHOTO_REPORT_HIDE_THRESHOLD = 3;
  */
 const PROVIDER_REVIEW_REPORT_THRESHOLD = 3;
 
+/** تصنيفات منشورات مجلس الديوان وتفاعلاتها وحدّ الإبلاغ التلقائي. */
+const DIWAN_POST_CATEGORIES = ['congrats', 'gathering', 'memory', 'dua', 'general'];
+const DIWAN_POST_REACTION_TYPES = ['heart', 'dua', 'clap', 'coffee'];
+const DIWAN_POST_REPORT_THRESHOLD = 3;
+
 /**
  * The link platforms the story studio recognises. `website` is the fallback
  * for any other valid http(s) link; a value outside this list is rejected by
@@ -425,6 +430,9 @@ module.exports = {
   PHOTO_REPORT_REASONS,
   PHOTO_REPORT_HIDE_THRESHOLD,
   PROVIDER_REVIEW_REPORT_THRESHOLD,
+  DIWAN_POST_CATEGORIES,
+  DIWAN_POST_REACTION_TYPES,
+  DIWAN_POST_REPORT_THRESHOLD,
   STORY_LINK_PLATFORMS,
   STORY_THUMB_HOSTS,
   STORY_PLACEMENTS,

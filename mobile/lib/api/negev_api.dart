@@ -2016,12 +2016,14 @@ class NegevApi {
     String? town,
     bool followedOnly = false,
     bool allRegions = false,
+    String sort = 'engagement',
     int page = 1,
     int limit = 30,
   }) async {
     final query = <String, String>{
       'page': '$page',
       'limit': '$limit',
+      'sort': sort,
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       if (town != null && town.trim().isNotEmpty) 'town': town.trim(),
       if (followedOnly) 'followed_only': '1',
@@ -2101,6 +2103,143 @@ class NegevApi {
 
   Future<void> deleteDiwanNotice(int diwanId, int noticeId) async {
     await _client.delete('/api/diwans/$diwanId/notices/$noticeId', auth: true);
+  }
+
+  Future<DiwanPostsPage> listDiwanPosts(
+    int diwanId, {
+    String? category,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final query = <String, String>{
+      'page': '$page',
+      'limit': '$limit',
+      if (category != null && category.trim().isNotEmpty) 'category': category.trim(),
+    };
+    final data = await _client.get('/api/diwans/$diwanId/posts', query: query, auth: true);
+    final raw = data['posts'];
+    final posts = raw is List
+        ? raw.whereType<Map>().map((m) => DiwanPost.fromJson(Map<String, dynamic>.from(m))).toList()
+        : <DiwanPost>[];
+    final rawPag = data['pagination'];
+    final pagination = rawPag is Map
+        ? Pagination.fromJson(Map<String, dynamic>.from(rawPag))
+        : Pagination(page: page, limit: limit, total: posts.length, totalPages: 1);
+    return DiwanPostsPage(posts: posts, pagination: pagination);
+  }
+
+  Future<DiwanPost> createDiwanPost(
+    int diwanId, {
+    required String category,
+    required String body,
+    http.MultipartFile? image,
+  }) async {
+    final data = await _client.postMultipart(
+      '/api/diwans/$diwanId/posts',
+      auth: true,
+      fields: {
+        'category': category,
+        'body': body.trim(),
+      },
+      files: image != null ? [image] : const [],
+    );
+    final raw = data['post'];
+    if (raw is! Map) throw const ApiException('تعذّر قراءة المشاركة');
+    return DiwanPost.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  Future<({String? myReaction, Map<String, int> reactions, int totalReactions})>
+      toggleDiwanPostReaction(int diwanId, int postId, String reactionType) async {
+    final data = await _client.put(
+      '/api/diwans/$diwanId/posts/$postId/react',
+      auth: true,
+      body: {'reaction_type': reactionType},
+    );
+    final rawReacts = data['reactions'];
+    final reactions = <String, int>{};
+    if (rawReacts is Map) {
+      for (final entry in rawReacts.entries) {
+        final v = entry.value;
+        reactions['${entry.key}'] = v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+      }
+    }
+    final my = data['my_reaction']?.toString();
+    final totRaw = data['total_reactions'];
+    final total = totRaw is num ? totRaw.toInt() : int.tryParse('${totRaw ?? ''}') ?? 0;
+    return (
+      myReaction: (my == null || my.trim().isEmpty) ? null : my.trim(),
+      reactions: reactions,
+      totalReactions: total,
+    );
+  }
+
+  Future<List<DiwanPostComment>> listDiwanPostComments(int diwanId, int postId) async {
+    final data = await _client.get('/api/diwans/$diwanId/posts/$postId/comments', auth: true);
+    final raw = data['comments'];
+    return raw is List
+        ? raw
+            .whereType<Map>()
+            .map((m) => DiwanPostComment.fromJson(Map<String, dynamic>.from(m)))
+            .toList()
+        : <DiwanPostComment>[];
+  }
+
+  Future<DiwanPostComment> createDiwanPostComment(
+    int diwanId,
+    int postId,
+    String body,
+  ) async {
+    final data = await _client.post(
+      '/api/diwans/$diwanId/posts/$postId/comments',
+      auth: true,
+      body: {'body': body.trim()},
+    );
+    final raw = data['comment'];
+    if (raw is! Map) throw const ApiException('تعذّر قراءة التعليق');
+    return DiwanPostComment.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  Future<void> deleteDiwanPostComment(int diwanId, int postId, int commentId) async {
+    await _client.delete(
+      '/api/diwans/$diwanId/posts/$postId/comments/$commentId',
+      auth: true,
+    );
+  }
+
+  Future<bool> toggleDiwanPostPin(int diwanId, int postId, {required bool isPinned}) async {
+    final data = await _client.patch(
+      '/api/diwans/$diwanId/posts/$postId/pin',
+      auth: true,
+      body: {'is_pinned': isPinned},
+    );
+    final postRaw = data['post'];
+    if (postRaw is Map) {
+      return postRaw['is_pinned'] == true || postRaw['is_pinned'] == 1;
+    }
+    return isPinned;
+  }
+
+  Future<void> deleteDiwanPost(int diwanId, int postId) async {
+    await _client.delete('/api/diwans/$diwanId/posts/$postId', auth: true);
+  }
+
+  Future<({int reportsCount, bool hidden})> reportDiwanPost(
+    int diwanId,
+    int postId, {
+    String? reason,
+  }) async {
+    final data = await _client.post(
+      '/api/diwans/$diwanId/posts/$postId/report',
+      auth: true,
+      body: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    final cntRaw = data['reports_count'];
+    return (
+      reportsCount: cntRaw is num ? cntRaw.toInt() : int.tryParse('${cntRaw ?? ''}') ?? 0,
+      hidden: data['hidden'] == true || data['hidden'] == 1,
+    );
   }
 }
 
