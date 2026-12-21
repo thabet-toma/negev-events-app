@@ -3188,6 +3188,21 @@ const steps = [
         `);
       }
     }
+  },
+  {
+    name: 'add-stories-position-2026-12',
+    async run(connection) {
+      if (!(await columnExists(connection, 'stories', 'position'))) {
+        await connection.execute(
+          'ALTER TABLE stories ADD COLUMN position INT UNSIGNED NOT NULL DEFAULT 0 AFTER placement'
+        );
+        const [rows] = await connection.execute('SELECT id FROM stories ORDER BY id DESC');
+        for (let index = 0; index < rows.length; index += 1) {
+          await connection.execute('UPDATE stories SET position = ? WHERE id = ?', [index, rows[index].id]);
+        }
+        logger.info('[migrations] add-stories-position-2026-12: stories.position added and backfilled.');
+      }
+    }
   }
 ];
 

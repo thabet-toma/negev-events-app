@@ -1429,6 +1429,22 @@
         </div>
 
         <div class="pane-box" style="margin-top:24px;">
+          <div class="pane-header">
+            <h2><i class="fa-solid fa-shuffle"></i> ترتيب عرض الإعلانات والستوريات</h2>
+            <p>افتراضياً تظهر الإعلانات بترتيب عشوائي يتجدّد مع كل فتح للتطبيق، ويمكنك التبديل إلى ترتيب مخصّص والتحكّم به يدوياً أدناه.</p>
+          </div>
+          <div class="form-group">
+            <label for="storiesOrderModeSelect">وضع الترتيب</label>
+            <select id="storiesOrderModeSelect">
+              <option value="random">عشوائي (افتراضي) — يتغيّر مع كل فتح للتطبيق</option>
+              <option value="manual">ترتيب مخصّص — حسب الترتيب أدناه</option>
+            </select>
+            <p id="storiesOrderNotice" class="hint-text"></p>
+          </div>
+          <button type="button" class="admin-btn-primary" id="storiesOrderModeSaveBtn" onclick="saveStoriesOrderMode()">حفظ وضع الترتيب</button>
+        </div>
+
+        <div class="pane-box" style="margin-top:24px;">
           <div class="pane-header" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
             <div>
               <h2><i class="fa-solid fa-rectangle-list"></i> الستوريات المنشورة</h2>

@@ -6822,7 +6822,7 @@ async function run() {
   // start from the known-empty state the tests below reason about.
   await db.execute("DELETE FROM app_settings WHERE setting_key = 'entry_promo_story_id'");
 
-  await test('With no entry_promo_story_id the entry card is the first active story, source "auto"', async () => {
+  await test('With no entry_promo_story_id the entry card is an active story (source "auto"), and matches the first story in manual mode', async () => {
     const { status, body } = await api('GET', '/api/stories/entry-card');
     assert.strictEqual(status, 200);
     assert.strictEqual(body.enabled, true);
@@ -6830,7 +6830,21 @@ async function run() {
 
     const { body: strip } = await api('GET', '/api/stories');
     assert.ok(strip.stories.length > 0, 'sanity: the strip has an active story to fall back to');
-    assert.strictEqual(body.story.id, strip.stories[0].id);
+    assert.ok(
+      strip.stories.some(s => s.id === body.story.id),
+      'in default random mode, the auto entry card must come from the active stories pool'
+    );
+
+    // In manual mode, auto must deterministically pick the first active story.
+    await api('PUT', '/api/admin/settings', { token: superAdminToken, body: { stories_order_mode: 'manual' } });
+    try {
+      const { body: manualStrip } = await api('GET', '/api/stories');
+      const { body: manualCard } = await api('GET', '/api/stories/entry-card');
+      assert.strictEqual(manualCard.source, 'auto');
+      assert.strictEqual(manualCard.story.id, manualStrip.stories[0].id);
+    } finally {
+      await api('PUT', '/api/admin/settings', { token: superAdminToken, body: { stories_order_mode: '' } });
+    }
   });
 
   await test('Pinning a story id returns that story from the entry card with source "pinned"', async () => {
@@ -6934,6 +6948,148 @@ async function run() {
       for (const row of saved) {
         await db.execute('UPDATE stories SET expires_at = ? WHERE id = ?', [row.expires_at, row.id]);
       }
+    }
+  });
+
+  await test('Story ordering: random by default, manual override via super_admin setting and PUT /api/admin/stories/order', async () => {
+    await db.execute("DELETE FROM app_settings WHERE setting_key IN ('stories_order_mode', 'entry_promo_story_id')");
+    const createdIds = [];
+    const townAdminPhone = `05${Math.floor(10000000 + Math.random() * 89999999)}`;
+    const { insertId: townAdminId } = await db.execute(
+      "INSERT INTO users (phone_number, full_name, pin_code, role) VALUES (?, 'أدمن بلدة لترتيب الستوريات', 'x', 'admin')",
+      [townAdminPhone]
+    );
+    const townAdminToken = signToken(
+      { id: townAdminId, phone_number: townAdminPhone, full_name: 'أدمن بلدة لترتيب الستوريات', role: 'admin' },
+      '1h'
+    );
+
+    try {
+      // 1) Missing row resolves to 'random' in admin settings, and is NOT exposed in public settings.
+      const defaultSettings = await api('GET', '/api/admin/settings', { token: superAdminToken });
+      assert.strictEqual(defaultSettings.status, 200);
+      assert.strictEqual(defaultSettings.body.settings.stories_order_mode, 'random');
+      const publicSettings = await api('GET', '/api/settings/public');
+      assert.strictEqual(
+        Object.prototype.hasOwnProperty.call(publicSettings.body.settings, 'stories_order_mode'),
+        false,
+        'stories_order_mode must stay out of /api/settings/public'
+      );
+
+      // 2) Create 4 active stories so shuffling produces observable distinct permutations.
+      for (const idx of [1, 2, 3, 4]) {
+        const res = await api('POST', '/api/admin/stories', {
+          token: superAdminToken,
+          body: { title: `ستوري ترتيب ${idx}`, placement: idx % 2 === 0 ? 'carousel' : 'bar' }
+        });
+        assert.strictEqual(res.status, 201, JSON.stringify(res.body));
+        createdIds.push(res.body.story.id);
+      }
+      const createdSet = new Set(createdIds);
+
+      // 3) Default random mode: same exact set every call, at least two distinct orderings within 20 calls.
+      const seenOrders = new Set();
+      for (let i = 0; i < 20; i += 1) {
+        const { status, body } = await api('GET', '/api/stories');
+        assert.strictEqual(status, 200);
+        const ids = body.stories.map(s => s.id).filter(id => createdSet.has(id));
+        assert.strictEqual(ids.length, 4, 'every created active story must appear exactly once');
+        assert.strictEqual(new Set(ids).size, 4, 'no duplicate story ids in shuffled response');
+        seenOrders.add(ids.join(','));
+        if (seenOrders.size >= 2) break;
+      }
+      assert.ok(seenOrders.size >= 2, 'random mode must shuffle story order across requests');
+
+      // 4) Validation & RBAC guards on stories_order_mode and PUT /api/admin/stories/order.
+      const badMode = await api('PUT', '/api/admin/settings', {
+        token: superAdminToken,
+        body: { stories_order_mode: 'alphabetical' }
+      });
+      assert.strictEqual(badMode.status, 400);
+      assert.ok(/[؀-ۿ]/.test(badMode.body.message), 'expected an Arabic error message');
+
+      const refusedSetting = await api('PUT', '/api/admin/settings', {
+        token: townAdminToken,
+        body: { stories_order_mode: 'manual' }
+      });
+      assert.strictEqual(refusedSetting.status, 403);
+
+      const refusedOrder = await api('PUT', '/api/admin/stories/order', {
+        token: townAdminToken,
+        body: { story_ids: createdIds }
+      });
+      assert.strictEqual(refusedOrder.status, 403);
+
+      const emptyOrder = await api('PUT', '/api/admin/stories/order', {
+        token: superAdminToken,
+        body: { story_ids: [] }
+      });
+      assert.strictEqual(emptyOrder.status, 400);
+      assert.ok(/[؀-ۿ]/.test(emptyOrder.body.message));
+
+      const dupOrder = await api('PUT', '/api/admin/stories/order', {
+        token: superAdminToken,
+        body: { story_ids: [createdIds[0], createdIds[0]] }
+      });
+      assert.strictEqual(dupOrder.status, 400);
+      assert.ok(/[؀-ۿ]/.test(dupOrder.body.message));
+
+      const unknownOrder = await api('PUT', '/api/admin/stories/order', {
+        token: superAdminToken,
+        body: { story_ids: [99999999] }
+      });
+      assert.strictEqual(unknownOrder.status, 400);
+      assert.ok(/[؀-ۿ]/.test(unknownOrder.body.message));
+
+      // 5) Enable manual mode and save an explicit custom order [s3, s1, s4, s2].
+      const desired = [createdIds[2], createdIds[0], createdIds[3], createdIds[1]];
+      const setManual = await api('PUT', '/api/admin/settings', {
+        token: superAdminToken,
+        body: { stories_order_mode: 'manual' }
+      });
+      assert.strictEqual(setManual.status, 200);
+      assert.strictEqual(setManual.body.settings.stories_order_mode, 'manual');
+
+      const reordered = await api('PUT', '/api/admin/stories/order', {
+        token: superAdminToken,
+        body: { story_ids: desired }
+      });
+      assert.strictEqual(reordered.status, 200, JSON.stringify(reordered.body));
+      assert.deepStrictEqual(
+        reordered.body.stories.slice(0, 4).map(s => s.id),
+        desired,
+        'PUT /api/admin/stories/order returns the updated manual order first'
+      );
+
+      // Repeated public reads must strictly preserve [s3, s1, s4, s2].
+      for (let i = 0; i < 3; i += 1) {
+        const pub = await api('GET', '/api/stories');
+        assert.strictEqual(pub.status, 200);
+        const rel = pub.body.stories.map(s => s.id).filter(id => createdSet.has(id));
+        assert.deepStrictEqual(rel, desired, 'manual mode must return stories in exact saved order');
+      }
+
+      // Admin list matches the same manual order, and unpinned entry-card picks desired[0].
+      const adminList = await api('GET', '/api/admin/stories', { token: superAdminToken });
+      assert.deepStrictEqual(adminList.body.stories.slice(0, 4).map(s => s.id), desired);
+
+      const autoCard = await api('GET', '/api/stories/entry-card');
+      assert.strictEqual(autoCard.body.source, 'auto');
+      assert.strictEqual(autoCard.body.story.id, desired[0]);
+
+      // 6) Clearing stories_order_mode with '' reverts cleanly to 'random'.
+      const reset = await api('PUT', '/api/admin/settings', {
+        token: superAdminToken,
+        body: { stories_order_mode: '' }
+      });
+      assert.strictEqual(reset.status, 200);
+      assert.strictEqual(reset.body.settings.stories_order_mode, 'random');
+    } finally {
+      await api('PUT', '/api/admin/settings', { token: superAdminToken, body: { stories_order_mode: '' } });
+      for (const id of createdIds) {
+        await api('DELETE', `/api/admin/stories/${id}`, { token: superAdminToken });
+      }
+      await db.execute('DELETE FROM users WHERE id = ?', [townAdminId]);
     }
   });
 
@@ -14689,9 +14845,12 @@ async function run() {
       const explicit = await api('GET', path, { region: defaultRegionId });
       assert.strictEqual(implicit.status, 200, path);
       assert.strictEqual(explicit.status, 200, path);
+      const toIds = rows => (path === '/api/stories'
+        ? rows.map(row => row.id).sort((a, b) => a - b)
+        : rows.map(row => row.id));
       assert.deepStrictEqual(
-        implicit.body[key].map(row => row.id),
-        explicit.body[key].map(row => row.id),
+        toIds(implicit.body[key]),
+        toIds(explicit.body[key]),
         `${path}: a client that sends no X-Region sees exactly the default governorate`
       );
     }

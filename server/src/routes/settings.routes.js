@@ -158,6 +158,24 @@ function parseProvidersDisplay(raw) {
 }
 
 /**
+ * وضع ترتيب الإعلانات والستوريات — القيمتان المقبولتان في الخدمة وحدها
+ * (`STORIES_ORDER_MODES`). قيمة فارغة = مسح الإعداد فيعود الوضع إلى `random`
+ * عبر `RESOLVED_KEYS`.
+ */
+function parseStoriesOrderMode(raw) {
+  const cleaned = cleanString(raw, 20);
+  if (!cleaned) return null;
+
+  if (!settings.STORIES_ORDER_MODES.includes(cleaned)) {
+    throw ApiError.badRequest(
+      'وضع ترتيب الستوريات غير معروف — القيمتان المسموحتان: random (عشوائي) أو manual (ترتيب مخصّص)'
+    );
+  }
+
+  return cleaned;
+}
+
+/**
  * نصّ حرّ بسقف طول — و**الفراغ يبقى '' لا null**، بخلاف `cleanString`: رسالة
  * الترحيب الفارغة قرار «أخفِ البطاقة» لا «امسح الإعداد»، فترجمتها إلى null كانت
  * ستُعيد الافتراضية وتُظهر البطاقة التي أراد الأدمن إخفاءها. والعنوان الفارغ
@@ -177,6 +195,7 @@ const VALIDATORS = {
   [settings.SETTING_KEYS.LIVE_UNTIL]: parseLiveUntil,
   [settings.SETTING_KEYS.LIVE_STREAM_URL]: parseStreamUrl,
   [settings.SETTING_KEYS.ENTRY_PROMO_STORY_ID]: parseEntryPromoStoryId,
+  [settings.SETTING_KEYS.STORIES_ORDER_MODE]: parseStoriesOrderMode,
   [settings.SETTING_KEYS.PROVIDERS_DISPLAY]: parseProvidersDisplay,
   [settings.SETTING_KEYS.HOME_WELCOME_TITLE]: parseFreeTextSetting(80),
   [settings.SETTING_KEYS.HOME_WELCOME_MESSAGE]: parseFreeTextSetting(300)

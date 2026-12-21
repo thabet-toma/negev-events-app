@@ -28,6 +28,10 @@ const SETTING_KEYS = {
   // معرّف قصة «بطاقة الدخول» التي يضبطها سوبر أدمن، أو فارغ = «أول قصة نشِطة
   // تلقائياً» — والاختيار نفسه في stories.service.entryCard.
   ENTRY_PROMO_STORY_ID: 'entry_promo_story_id',
+  // وضع ترتيب الإعلانات والستوريات في GET /api/stories: `random` (افتراضي)
+  // يخلط النشِطة عشوائياً مع كل طلب، و`manual` يلتزم بترتيب stories.position
+  // الذي يحفظه السوبر أدمن من اللوحة. ليس في PUBLIC_KEYS لأن الخادم وحده يطبّقه.
+  STORIES_ORDER_MODE: 'stories_order_mode',
   // شكل عرض مزوّدي «خدمات الأعراس» (تذكرة #158): `compact` صفوف قصيرة تُظهر
   // ٤–٥ مزوّدين في الشاشة، أو `cards` الكروت الكبيرة. القيمتان أدناه وحدهما
   // المقبولتان، وما عداهما يقرأ الشكل المختصر.
@@ -46,6 +50,10 @@ const WHITELISTED_KEYS = Object.values(SETTING_KEYS);
 // التحقق عند الكتابة (settings.routes.js) وفي قراءة القيمة الافتراضية أدناه.
 const PROVIDERS_DISPLAY_MODES = ['compact', 'cards'];
 const PROVIDERS_DISPLAY_DEFAULT = 'compact';
+
+// القيمتان المقبولتان لوضع ترتيب الإعلانات والستوريات، والافتراضي عشوائي.
+const STORIES_ORDER_MODES = ['random', 'manual'];
+const STORIES_ORDER_DEFAULT = 'random';
 
 /** رسالة الترحيب الافتراضية في الرئيسية — تُقرأ حين لا صفّ للرسالة بعد. */
 const HOME_WELCOME_DEFAULT = {
@@ -77,7 +85,9 @@ const MEDIA_KEYS = [SETTING_KEYS.DEFAULT_EVENT_AUDIO_URL];
  */
 const RESOLVED_KEYS = {
   [SETTING_KEYS.PROVIDERS_DISPLAY]: value =>
-    (PROVIDERS_DISPLAY_MODES.includes(value) ? value : PROVIDERS_DISPLAY_DEFAULT)
+    (PROVIDERS_DISPLAY_MODES.includes(value) ? value : PROVIDERS_DISPLAY_DEFAULT),
+  [SETTING_KEYS.STORIES_ORDER_MODE]: value =>
+    (STORIES_ORDER_MODES.includes(value) ? value : STORIES_ORDER_DEFAULT)
 };
 
 // The single source of truth for the whitelist rule — the route layer calls
@@ -179,6 +189,15 @@ async function getEntryPromoStoryId() {
   const raw = await readKeys([SETTING_KEYS.ENTRY_PROMO_STORY_ID]);
   const parsed = Number.parseInt(raw[SETTING_KEYS.ENTRY_PROMO_STORY_ID], 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * The active story ordering mode: `'random'` (default) or `'manual'`.
+ * Missing/invalid stored values resolve safely to `'random'` via RESOLVED_KEYS.
+ */
+async function getStoriesOrderMode() {
+  const raw = await readKeys([SETTING_KEYS.STORIES_ORDER_MODE]);
+  return raw[SETTING_KEYS.STORIES_ORDER_MODE];
 }
 
 const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -360,11 +379,13 @@ module.exports = {
   SETTING_KEYS,
   WHITELISTED_KEYS,
   PROVIDERS_DISPLAY_MODES,
+  STORIES_ORDER_MODES,
   assertWhitelisted,
   getAllForAdmin,
   getPublicSettings,
   getHomeWelcome,
   getEntryPromoStoryId,
+  getStoriesOrderMode,
   getLiveChannel,
   toEmbedUrl,
   toWatchUrl,

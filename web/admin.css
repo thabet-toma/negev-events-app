@@ -1294,6 +1294,7 @@ body {
 .admin-story-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .admin-story-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .admin-story-head h3 { margin: 0; font-size: 1rem; color: var(--ink); }
+.story-rank-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; background: var(--featured-gold-wash); color: var(--featured-gold); vertical-align: middle; }
 .story-status-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; }
 .story-status-badge.active { background: var(--success-wash); color: var(--success); }
 .story-status-badge.expired { background: var(--danger-wash); color: var(--danger); }

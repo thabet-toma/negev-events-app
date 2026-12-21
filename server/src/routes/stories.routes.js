@@ -227,6 +227,20 @@ router.post('/admin/stories', asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, story, message: 'تم إنشاء القصة بنجاح' });
 }));
 
+// Registered before `/:id` so `order` is never matched as a story id.
+router.put('/admin/stories/order', asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  if (!Array.isArray(body.story_ids) || !body.story_ids.length) {
+    throw ApiError.badRequest('قائمة ترتيب الستوريات مطلوبة');
+  }
+  const storyIds = body.story_ids.map(id => parseId(id, 'معرّف القصة'));
+  if (new Set(storyIds).size !== storyIds.length) {
+    throw ApiError.badRequest('ترتيب الستوريات يجب ألا يحتوي على معرّفات مكرّرة');
+  }
+  const list = await stories.reorderStories(storyIds, { actorId: req.user.id });
+  res.json({ success: true, stories: list, message: 'تم حفظ ترتيب الستوريات' });
+}));
+
 router.patch('/admin/stories/:id', asyncHandler(async (req, res) => {
   const storyId = parseId(req.params.id, 'معرّف القصة');
   const body = req.body || {};

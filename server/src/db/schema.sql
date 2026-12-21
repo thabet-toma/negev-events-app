@@ -776,6 +776,7 @@ CREATE TABLE IF NOT EXISTS stories (
   -- بين الكروت كل FEED_AD_INTERVAL كرتاً. القائمة المغلقة في `constants.js`،
   -- وصفوف ما قبل #173 تأخذ `bar` فتبقى على شكلها القديم.
   placement              ENUM('bar','carousel','feed') NOT NULL DEFAULT 'bar',
+  position               INT UNSIGNED NOT NULL DEFAULT 0,
   created_at             TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_stories_live (is_live),

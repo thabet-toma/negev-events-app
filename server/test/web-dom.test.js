@@ -3012,7 +3012,7 @@ async function run() {
     return dom;
   }
 
-  await test('no circle stories strip exists; the big promo card renders carousel stories then bar stories, never feed stories', async () => {
+  await test('no circle stories strip exists; the big promo card preserves exact server order across bar and carousel, never feed', async () => {
     const dom = await bootWithPlacements(placementStories());
     const doc = dom.window.document;
 
@@ -3024,8 +3024,8 @@ async function run() {
     const slides = [...doc.querySelectorAll('#storyCarouselBox .carousel-slide')];
     assert.deepStrictEqual(
       slides.map(slide => slide.dataset.storyId),
-      ['12', '11'],
-      'the big promo card renders carousel stories first (12), then bar stories (11), and never feed stories'
+      ['11', '12'],
+      'the big promo card must preserve server order across bar (11) and carousel (12), and never include feed stories'
     );
     const dots = [...doc.querySelectorAll('#storyCarouselDots .carousel-dot')];
     assert.strictEqual(dots.length, 2, 'two slides show two dots');
@@ -3033,6 +3033,13 @@ async function run() {
     assert.strictEqual(doc.getElementById('liveFilterChip').hidden, true, 'when stories exist, the live chip stays hidden in favor of the floating pill');
     const pill = doc.querySelector('#storyCarouselBox .live-floating-pill');
     assert.ok(pill, 'the floating live capsule sits over the big promo card');
+
+    // Reversing the order from the server must immediately reverse the promo card slides too.
+    const reversedPayload = placementStories();
+    reversedPayload.stories = [reversedPayload.stories[1], reversedPayload.stories[0], reversedPayload.stories[2], reversedPayload.stories[3]];
+    const revDom = await bootWithPlacements(reversedPayload);
+    const revSlides = [...revDom.window.document.querySelectorAll('#storyCarouselBox .carousel-slide')];
+    assert.deepStrictEqual(revSlides.map(slide => slide.dataset.storyId), ['12', '11']);
   });
 
   await test('single promo story shows no dots; zero stories hides the promo card and moves the live capsule to the chips row', async () => {
@@ -3195,7 +3202,17 @@ async function run() {
     const doc = dom.window.document;
     const viewport = doc.querySelector('#storyCarouselBox .carousel-viewport');
     assert.ok(viewport, 'expected .carousel-viewport inside #storyCarouselBox');
-    // Slide 0 (id: 12) has target_url -> tapping image opens link and posts click without opening viewer.
+    // Slide 0 (id: 11, bar) has no target_url -> clicking viewport opens story viewer.
+    viewport.click();
+    assert.strictEqual(doc.getElementById('storyViewerOverlay').style.display, 'flex', 'tapping image without target_url opens the story viewer');
+    assert.strictEqual(doc.getElementById('storyViewerTitle').textContent, 'ستوري الشريط', 'starts on the tapped promo story');
+    assert.strictEqual(doc.querySelectorAll('#storyProgressRow .story-progress-bar').length, 2, 'viewer runs carousel + bar stories');
+    dom.window.closeStoryViewer();
+
+    // Slide 1 (id: 12, carousel) has target_url -> switching to slide 1 and tapping image opens link and posts click.
+    const secondDot = doc.querySelectorAll('#storyCarouselDots .carousel-dot')[1];
+    assert.ok(secondDot, 'expected second dot for carousel slide with target_url');
+    secondDot.click();
     viewport.click();
     await waitFor(() => stub.calls.some(call => call.path === '/api/stories/12/click') && openedUrls.length === 1);
     assert.strictEqual(openedUrls[0], 'https://example.com/carousel');
@@ -3205,19 +3222,9 @@ async function run() {
     assert.ok(cta, 'a story with a target carries a CTA outside the viewer too');
     cta.click();
     await waitFor(() => stub.calls.filter(call => call.path === '/api/stories/12/click').length === 2);
-
-    // Slide 1 (id: 11, bar) has no target_url -> switching to slide 1 and clicking viewport opens story viewer.
-    const secondDot = doc.querySelectorAll('#storyCarouselDots .carousel-dot')[1];
-    assert.ok(secondDot, 'expected second dot for bar slide without target_url');
-    secondDot.click();
-    viewport.click();
-    assert.strictEqual(doc.getElementById('storyViewerOverlay').style.display, 'flex', 'tapping image without target_url opens the story viewer');
-    assert.strictEqual(doc.getElementById('storyViewerTitle').textContent, 'ستوري الشريط', 'starts on the tapped promo story');
-    assert.strictEqual(doc.querySelectorAll('#storyProgressRow .story-progress-bar').length, 2, 'viewer runs carousel + bar stories');
-    dom.window.closeStoryViewer();
   });
 
-  await test('the drawer promo card mirrors carousel then bar stories, opens that list, and records its CTA click', async () => {
+  await test('the drawer promo card mirrors server order across bar and carousel stories, opens that list, and records its CTA click', async () => {
     const dom = buildEnv();
     await flushBoot();
     const stub = buildLiveHubFetchStub({ stories: placementStories() });
@@ -3231,7 +3238,7 @@ async function run() {
     assert.ok(section && box, 'the top drawer owns a dedicated promo box');
     assert.strictEqual(section.hasAttribute('hidden'), false, 'promo stories make the drawer promo card visible');
     const slides = [...box.querySelectorAll('.carousel-slide')];
-    assert.deepStrictEqual(slides.map(s => s.dataset.storyId), ['12', '11'], 'the drawer renders carousel then bar — never feed');
+    assert.deepStrictEqual(slides.map(s => s.dataset.storyId), ['11', '12'], 'the drawer preserves server order across bar and carousel — never feed');
     assert.ok(!box.textContent.includes('إعلان أول'), 'a feed story does not leak into the drawer promo card');
 
     const cta = box.querySelector('.carousel-slide[data-story-id="12"] .ad-cta');
@@ -13329,6 +13336,68 @@ async function run() {
     assert.strictEqual(puts.length, 2);
     assert.ok(Object.prototype.hasOwnProperty.call(puts[1], 'entry_promo_story_id'), 'the key is sent, not omitted');
     assert.strictEqual(puts[1].entry_promo_story_id, '');
+  });
+
+  await test('ترتيب الإعلانات والستوريات: random disables arrows, switching to manual enables them and saves reordered ids', async () => {
+    const dom = buildAdminEnv({ loggedIn: true, role: 'super_admin' });
+    const { document } = dom.window;
+    let mode = 'random';
+    let stories = [
+      { id: 10, title: 'إعلان أول', image: 'https://example.test/10.jpg', placement: 'bar', is_ad: true, advertiser_name: 'معلن ١' },
+      { id: 20, title: 'إعلان ثانٍ', image: 'https://example.test/20.jpg', placement: 'carousel', is_ad: true, advertiser_name: 'معلن ٢' }
+    ];
+    const settingPuts = [];
+    const orderPuts = [];
+
+    instrumentAdminLive(dom, (requestPath, method, options) => {
+      if (requestPath === '/api/admin/settings' && method === 'GET') {
+        return jsonResponse({ success: true, settings: { stories_order_mode: mode } });
+      }
+      if (requestPath === '/api/admin/settings' && method === 'PUT') {
+        const body = JSON.parse(options.body);
+        settingPuts.push(body);
+        if (body.stories_order_mode) mode = body.stories_order_mode;
+        return jsonResponse({ success: true, settings: { stories_order_mode: mode } });
+      }
+      if (requestPath === '/api/admin/stories' && method === 'GET') {
+        return jsonResponse({ success: true, stories });
+      }
+      if (requestPath === '/api/admin/stories/order' && method === 'PUT') {
+        const body = JSON.parse(options.body);
+        orderPuts.push(body);
+        const byId = new Map(stories.map(s => [s.id, s]));
+        stories = body.story_ids.map(id => byId.get(id)).filter(Boolean);
+        return jsonResponse({ success: true, stories });
+      }
+      if (requestPath === '/api/stories' && method === 'GET') {
+        return jsonResponse({ success: true, stories });
+      }
+      return jsonResponse({ success: true });
+    });
+
+    dom.window.switchAdminTab('tabStories');
+    await waitFor(() => document.querySelectorAll('.admin-story-card').length === 2);
+
+    const select = document.getElementById('storiesOrderModeSelect');
+    assert.strictEqual(select.value, 'random', 'default mode loaded from server is random');
+    assert.strictEqual(document.querySelectorAll('.story-rank-badge').length, 0, 'random mode hides rank badges');
+    assert.ok(
+      [...document.querySelectorAll('.story-move-up, .story-move-down')].every(btn => btn.disabled),
+      'random mode disables reorder arrows'
+    );
+
+    select.value = 'manual';
+    await dom.window.saveStoriesOrderMode();
+    assert.deepStrictEqual(settingPuts, [{ stories_order_mode: 'manual' }]);
+    assert.strictEqual(document.querySelectorAll('.story-rank-badge').length, 2, 'manual mode shows rank badges');
+    const firstDown = document.querySelectorAll('.admin-story-card')[0].querySelector('.story-move-down');
+    assert.strictEqual(firstDown.disabled, false, 'manual mode enables down arrow on first card');
+
+    await dom.window.moveAdminStory(10, 1);
+    assert.deepStrictEqual(orderPuts, [{ story_ids: [20, 10] }]);
+    const titlesAfter = [...document.querySelectorAll('.admin-story-card h3')].map(el => el.textContent.trim());
+    assert.ok(titlesAfter[0].includes('إعلان ثانٍ') && titlesAfter[0].includes('#1'), `got: ${titlesAfter[0]}`);
+    assert.ok(titlesAfter[1].includes('إعلان أول') && titlesAfter[1].includes('#2'), `got: ${titlesAfter[1]}`);
   });
 
   await test('ستوريو التسويق is hidden from a town admin — the tab is absent, not disabled', () => {

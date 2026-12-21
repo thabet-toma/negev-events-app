@@ -2193,7 +2193,7 @@ void main() {
     }
 
     testWidgets(
-      'لا دوائر ستوريات، والبطاقة الكبيرة تعرض carousel ثم bar بالترتيب، وإعلان بعد الكرت ٨ و١٦ بالتناوب',
+      'لا دوائر ستوريات، والبطاقة الكبيرة تحفظ ترتيب الخادم بين bar وcarousel، وإعلان بعد الكرت ٨ و١٦ بالتناوب',
       (tester) async {
         final requests = <Uri>[];
         final api = feedScreenApi(
@@ -2207,7 +2207,7 @@ void main() {
         expect(find.byKey(const Key('stories_strip')), findsNothing);
         expect(find.byType(ClipOval), findsNothing);
 
-        // 2) البطاقة الكبيرة: ستوريات `carousel` ثم `bar` بالترتيب، ولا `feed` فيها،
+        // 2) البطاقة الكبيرة: تحفظ ترتيب الخادم كما هو (`bar` 901 ثم `carousel` 902)، ولا `feed` فيها،
         // وكبسولة البث فوق زاويتها العليا (لا في صفّ الرقاقات).
         final carousel = find.byKey(const Key('story_carousel'));
         expect(carousel, findsOneWidget);
@@ -2217,13 +2217,13 @@ void main() {
         expect(find.byKey(const Key('story_carousel_dot_0')), findsOneWidget);
         expect(find.byKey(const Key('story_carousel_dot_1')), findsOneWidget);
 
-        // الشريحة الأولى: ستوري `carousel` (902) لا `bar` (901) ولا `feed` (903).
+        // الشريحة الأولى: ستوري `bar` (901) كما وصل أولاً من الخادم، لا `carousel` (902) ولا `feed` (903).
         expect(
-          find.descendant(of: carousel, matching: find.text('بانر الكاروسيل')),
+          find.descendant(of: carousel, matching: find.text('ستوري الشريط')),
           findsOneWidget,
         );
         expect(
-          find.descendant(of: carousel, matching: find.text('ستوري الشريط')),
+          find.descendant(of: carousel, matching: find.text('بانر الكاروسيل')),
           findsNothing,
         );
         expect(
@@ -2253,16 +2253,16 @@ void main() {
           NegevPalette.light.line,
         );
 
-        // السحب إلى الشريحة الثانية يعرض ستوري `bar` (901).
+        // السحب إلى الشريحة الثانية يعرض ستوري `carousel` (902).
         await tester.drag(
           find.descendant(of: carousel, matching: find.byType(PageView)),
           const Offset(300, 0),
         );
         await tester.pumpAndSettle();
         expect(
-          find.descendant(of: carousel, matching: find.text('ستوري الشريط')),
+          find.descendant(of: carousel, matching: find.text('بانر الكاروسيل')),
           findsOneWidget,
-          reason: 'ستوريات carousel ثم bar بالترتيب داخل البطاقة الكبيرة',
+          reason: 'البطاقة الكبيرة تحفظ ترتيب الخادم بين bar وcarousel',
         );
 
         // البطاقة الكبيرة في رأس التغذية لا داخل شريحة الكروت: ننزل إلى
@@ -2357,7 +2357,35 @@ void main() {
         List<Uri> viewsTo(int storyId) =>
             requests.where((uri) => uri.path == '/api/stories/$storyId/view').toList();
 
-        // 1) الكاروسيل برابط (902): الضغط على الصورة نفسها يسجّل النقرة ويفتح الرابط مباشرة.
+        // 1) الشريحة الأولى (901، bar بلا رابط): الكبس يفتح العارض للتكبير ويسجّل المشاهدة.
+        await tester.tap(find.byKey(const Key('story_carousel_media_901')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          find.byType(StoryViewerScreen),
+          findsOneWidget,
+          reason: 'غياب target_url يبقي فتح العارض للتكبير كما كان',
+        );
+        await tester.pump(const Duration(milliseconds: 2100));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(
+          viewsTo(901),
+          hasLength(1),
+          reason: 'فتح العارض ومشاهدته ٢ ثانية يسجّل view للستوري بلا رابط',
+        );
+
+        // إغلاق العارض والانتقال للشريحة الثانية (902، carousel برابط).
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+        final carousel = find.byKey(const Key('story_carousel'));
+        await tester.drag(
+          find.descendant(of: carousel, matching: find.byType(PageView)),
+          const Offset(300, 0),
+        );
+        await tester.pumpAndSettle();
+
+        // 2) الكاروسيل برابط (902): الضغط على الصورة نفسها يسجّل النقرة ويفتح الرابط مباشرة.
         await tester.tap(find.byKey(const Key('story_carousel_media_902')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -2373,7 +2401,7 @@ void main() {
           reason: 'النقر على صورة الإعلان يفتح target_url في تطبيق خارجي',
         );
 
-        // 2) وزرّه يسجّل النقرة ويفتح الرابط نفسه أيضاً.
+        // 3) وزرّه يسجّل النقرة ويفتح الرابط نفسه أيضاً.
         await tester.tap(find.byKey(const Key('story_carousel_cta_902')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -2382,33 +2410,6 @@ void main() {
           launched.where((call) => call.method == 'launch'),
           hasLength(2),
         );
-
-        // 3) ستوري بلا رابط (901): السحب إلى الشريحة الثانية ثم الكبس يفتح العارض للتكبير ويسجّل المشاهدة.
-        final carousel = find.byKey(const Key('story_carousel'));
-        await tester.drag(
-          find.descendant(of: carousel, matching: find.byType(PageView)),
-          const Offset(300, 0),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('story_carousel_media_901')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(
-          find.byType(StoryViewerScreen),
-          findsOneWidget,
-          reason: 'غياب target_url يبقي فتح العارض للتكبير كما كان',
-        );
-        await tester.pump(const Duration(milliseconds: 2100));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 10));
-        expect(
-          viewsTo(901),
-          hasLength(1),
-          reason: 'المشاهدة من الشريحة بلا رابط تُسجَّل بعد ثانيتين',
-        );
-        Navigator.of(tester.element(find.byType(StoryViewerScreen))).pop();
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
 
         // 4) الإعلان بين الكروت برابط (903): الصورة والزرّ يفتحان الرابط ويسجّلان النقرة.
         await jumpToFeedPage(tester, 8,

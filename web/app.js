@@ -1228,12 +1228,13 @@ function closeSupportModal() {
 
 /**
  * ستوريات موضع واحد من `allStories` (تذكرة #173): الخادم يرسل كل المواضع
- * التي يفهمها هذا الطلب، وكل موضع في الصفحة يعرض ما يخصّه وحده. غياب
- * `placement` (ردّ قديم أو كاش) يعني `bar` — الشكل الذي كان قبل #173.
+ * التي يفهمها هذا الطلب بترتيب العرض المعتمد (عشوائي أو مخصّص من اللوحة).
+ * موضع `promo` يضمّ `carousel` و`bar` معاً بنفس ترتيب الخادم دون إعادة تجميع.
+ * غياب `placement` (ردّ قديم أو كاش) يعني `bar` — الشكل الذي كان قبل #173.
  */
 function storiesForPlacement(placement) {
   if (placement === 'promo') {
-    return [...storiesForPlacement('carousel'), ...storiesForPlacement('bar')];
+    return allStories.filter(story => (story.placement || 'bar') !== 'feed');
   }
   return allStories.filter(story => (story.placement || 'bar') === placement);
 }

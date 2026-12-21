@@ -2,6 +2,7 @@
 
 const db = require('../db/pool');
 const ApiError = require('../utils/ApiError');
+const logger = require('../utils/logger');
 const { withAbsoluteMedia } = require('../utils/mediaUrl');
 const cloudinary = require('./cloudinary.service');
 const settings = require('./settings.service');
@@ -45,6 +46,20 @@ function shapeStory(row) {
 }
 
 /**
+ * Fisher-Yates shuffle returning a new array without mutating `items`.
+ * Done in JS rather than SQL `ORDER BY RAND()` so active-row queries stay
+ * deterministic and index-friendly, and shuffling stays easy to reason about.
+ */
+function shuffleStories(items) {
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/**
  * Active stories only — an expired one drops out of the strip via the query
  * itself, not client-side filtering. Compared against UTC_TIMESTAMP(), not
  * NOW(): the pool is configured with `timezone: 'Z'`, so a JS Date bound as
@@ -80,12 +95,19 @@ async function listPublicStories({ regionId = null, legacyOnly = false } = {}) {
     params.push(...STORY_LEGACY_PLACEMENTS);
   }
 
-  const rows = await db.query(
-    `SELECT * FROM stories WHERE ${conditions.join(' AND ')}
-      ORDER BY is_live DESC, id ASC`,
-    params
-  );
-  return rows.map(shapeStory);
+  const [rows, orderMode] = await Promise.all([
+    db.query(
+      `SELECT * FROM stories WHERE ${conditions.join(' AND ')}
+        ORDER BY position ASC, id DESC`,
+      params
+    ),
+    settings.getStoriesOrderMode()
+  ]);
+  const shaped = rows.map(shapeStory);
+  if (orderMode === 'random' && shaped.length > 1) {
+    return shuffleStories(shaped);
+  }
+  return shaped;
 }
 
 /**
@@ -168,10 +190,36 @@ async function reportStory(storyId, userId) {
   }
 }
 
-/** Every story — live, expired, ad or not — newest first, for the admin panel. */
+/** Every story — live, expired, ad or not — in the admin manual order, for the admin panel. */
 async function listAllStoriesForAdmin() {
-  const rows = await db.query('SELECT * FROM stories ORDER BY id DESC');
+  const rows = await db.query('SELECT * FROM stories ORDER BY position ASC, id DESC');
   return rows.map(shapeStory);
+}
+
+/**
+ * Saves an explicit manual display order for stories inside one transaction.
+ * Any story omitted from `storyIds` keeps its current relative order after
+ * them, so every row ends up with a contiguous `0..N-1` position.
+ */
+async function reorderStories(storyIds, { actorId = null } = {}) {
+  const existing = await db.query('SELECT id FROM stories ORDER BY position ASC, id DESC');
+  const existingIds = existing.map(row => Number(row.id));
+  const existingSet = new Set(existingIds);
+  for (const storyId of storyIds) {
+    if (!existingSet.has(storyId)) {
+      throw ApiError.badRequest('أحد معرّفات الستوريات غير موجود');
+    }
+  }
+  const requestedSet = new Set(storyIds);
+  const finalOrder = [...storyIds, ...existingIds.filter(id => !requestedSet.has(id))];
+
+  await db.transaction(async connection => {
+    for (let index = 0; index < finalOrder.length; index += 1) {
+      await connection.execute('UPDATE stories SET position = ? WHERE id = ?', [index, finalOrder[index]]);
+    }
+  });
+  logger.info('stories.reorder', { count: storyIds.length, actorId });
+  return listAllStoriesForAdmin();
 }
 
 /**
@@ -217,16 +265,18 @@ async function createStory(data) {
   await assertEventExists(data.event_id);
 
   const placement = normalisePlacement(data.placement) || STORY_PLACEMENTS[0];
+  const posRow = await db.queryOne('SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM stories');
+  const position = Number(posRow && posRow.next_pos) || 0;
 
   const { insertId } = await db.execute(
     `INSERT INTO stories
        (title, clan, town, image, is_live, event_id, expires_at, advertiser_name, is_ad, target_url,
-        link_platform, cta_label, slide_duration_seconds, placement)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        link_platform, cta_label, slide_duration_seconds, placement, position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       data.title, data.clan, data.town, data.image, data.is_live ? 1 : 0, data.event_id,
       data.expires_at, data.advertiser_name, data.is_ad ? 1 : 0, data.target_url,
-      data.link_platform, data.cta_label, data.slide_duration_seconds || 5, placement
+      data.link_platform, data.cta_label, data.slide_duration_seconds || 5, placement, position
     ]
   );
   return getAdminStoryById(insertId);
@@ -332,6 +382,7 @@ module.exports = {
   recordClick,
   reportStory,
   listAllStoriesForAdmin,
+  reorderStories,
   normalisePlacement,
   createStory,
   updateStory,

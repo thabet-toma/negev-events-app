@@ -166,7 +166,8 @@ class _EventsScreenState extends State<EventsScreen> with RouteAware {
 
   /// الستوريات بعد وصولها — تحمل المواضع الثلاثة (تذكرة #173): موضعَا
   /// `carousel` و`bar` يُعرضان معاً في البطاقة الإعلانية الكبيرة أعلى
-  /// التغذية، وموضع `feed` إعلاناً بين الكروت. نسخة محلّية لا `FutureBuilder`
+  /// التغذية بنفس ترتيب الخادم (عشوائي افتراضياً أو مخصّص من اللوحة)،
+  /// وموضع `feed` إعلاناً بين الكروت. نسخة محلّية لا `FutureBuilder`
   /// حول كل موضع، لأن إعلان التغذية يُبنى داخل `_buildList` نفسها — نفس نمط
   /// `_types`/`_typesList` أدناه.
   List<Story> _storiesList = const [];
@@ -1558,9 +1559,10 @@ class _EventsScreenState extends State<EventsScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    // البطاقة الإعلانية الكبيرة: ستوريات `carousel` ثم `bar` بهذا الترتيب.
+    // البطاقة الإعلانية الكبيرة: ستوريات `carousel` و`bar` بنفس ترتيب الخادم.
     // صفر ستوريات = لا بطاقة ولا مساحة محجوزة، وتنتقل كبسة البث إلى الرقاقات.
-    final bigStories = [..._storiesFor('carousel'), ..._storiesFor('bar')];
+    final bigStories =
+        _storiesList.where((story) => story.placement != 'feed').toList(growable: false);
     _scheduleMeasureHeader();
     return Scaffold(
       body: Stack(
@@ -1659,7 +1661,7 @@ class _EventsScreenState extends State<EventsScreen> with RouteAware {
                                               _openEntryStory(_entryStory!),
                                         ),
                                       ),
-                                    // البطاقة الإعلانية الكبيرة: ستوريات `carousel` ثم `bar`،
+                                    // البطاقة الإعلانية الكبيرة: ستوريات `carousel` و`bar` بنفس ترتيب الخادم،
                                     // وفوق زاويتها العليا كبسولة البث المباشر.
                                     if (bigStories.isNotEmpty)
                                       _BigStoryCard(
@@ -3354,7 +3356,7 @@ class _LiveChip extends StatelessWidget {
   }
 }
 
-/// البطاقة الإعلانية الكبيرة أعلى التغذية: ستوريات `carousel` ثم `bar`،
+/// البطاقة الإعلانية الكبيرة أعلى التغذية: ستوريات `carousel` و`bar` بنفس ترتيب الخادم،
 /// بنسبة ١٦:١٠ وزوايا ١٨ وهامش ١٢، وكبسولة البث المباشر عائمة فوق زاويتها
 /// العليا. تتقدّم تلقائياً كل ٤ ثوانٍ وتتوقف عند اللمس أو عدم النشاط.
 class _BigStoryCard extends StatefulWidget {

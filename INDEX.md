@@ -12,9 +12,9 @@
 
 | الوحدة | الملفات | الأسطر |
 |---|---|---|
-| `server/src` | 88 | 32747 |
-| `web` | 8 | 25488 |
-| `mobile/lib` | 79 | 43411 |
+| `server/src` | 88 | 32858 |
+| `web` | 8 | 25577 |
+| `mobile/lib` | 79 | 43413 |
 
 ### توزيع `server/src`
 
@@ -23,22 +23,22 @@
 | `app.js` | 1 | 144 |
 | `config/` | 1 | 159 |
 | `constants.js` | 1 | 406 |
-| `db/` | 4 | 3395 |
+| `db/` | 4 | 3410 |
 | `jobs/` | 1 | 357 |
 | `middleware/` | 6 | 844 |
 | `privacyNotice.js` | 1 | 125 |
 | `realtime/` | 2 | 85 |
-| `routes/` | 27 | 7806 |
-| `services/` | 32 | 18510 |
+| `routes/` | 27 | 7835 |
+| `services/` | 32 | 18577 |
 | `utils/` | 12 | 916 |
 
 ### ملفات `web/*.js`
 
 | الملف | الأسطر |
 |---|---|
-| `admin.js` | 8956 |
+| `admin.js` | 9044 |
 | `api.js` | 137 |
-| `app.js` | 15499 |
+| `app.js` | 15500 |
 | `config.js` | 32 |
 | `occasionForm.js` | 361 |
 | `serve.js` | 149 |
@@ -55,7 +55,7 @@
 | `config.dart` | 1 | 69 |
 | `main.dart` | 1 | 289 |
 | `models/` | 14 | 3806 |
-| `screens/` | 25 | 28036 |
+| `screens/` | 25 | 28038 |
 | `state/` | 19 | 1901 |
 | `theme.dart` | 1 | 296 |
 | `widgets/` | 16 | 6115 |
@@ -65,7 +65,7 @@
 | المهمة | ابدأ من |
 |---|---|
 | إضافة نقطة API | `server/src/routes/index.js:59` للتركيب، ثم `server/src/routes/<المجال>.routes.js` — مثل `server/src/routes/events.routes.js:99` — والخدمة `server/src/services/events.service.js` |
-| تغيير حقل أو جدول | `server/src/db/schema.sql` (للتنصيبات الجديدة) + خطوة جديدة في `server/src/db/dataMigrations.js` — آخر خطوة اليوم `server/src/db/dataMigrations.js:3114` |
+| تغيير حقل أو جدول | `server/src/db/schema.sql` (للتنصيبات الجديدة) + خطوة جديدة في `server/src/db/dataMigrations.js` — آخر خطوة اليوم `server/src/db/dataMigrations.js:3193` |
 | رفع صورة أو وسيط | `server/src/middleware/upload.js:167` · `server/src/services/cloudinary.service.js:194` |
 | الصلاحيات والمصادقة | `server/src/middleware/auth.js:47` · `server/src/routes/admin.routes.js:26` |
 | بثّ لحظي (Socket.IO) | `server/src/realtime/index.js:27` · `server/src/routes/admin.routes.js:130` |
@@ -74,7 +74,7 @@
 
 قاعدة الطبقات: المسار يتحقق والخدمة تستعلم — لا SQL خارج `server/src/services/`، ولا `req`/`res` داخلها.
 
-## ٣. نقاط API — 272
+## ٣. نقاط API — 273
 
 المسار الكامل = جذر التركيب في `server/src/app.js` + تركيب الراوتر في `server/src/routes/index.js` + المسار داخل الملف.
 راوترات `share.routes.js` تُركَّب على الجذور `/e` `/p` `/a` `/person` `/live` `/v` مباشرةً في `server/src/app.js`، لا تحت `/api`.
@@ -176,16 +176,17 @@
 | DELETE | `/api/admin/service-providers/:id/products/:productId` | `requireAdmin` | `server/src/routes/services.routes.js:893` |
 | PATCH | `/api/admin/service-providers/:id/products/:productId` | `requireAdmin` | `server/src/routes/services.routes.js:878` |
 | PATCH | `/api/admin/service-providers/:id/status` | `requireAdmin` | `server/src/routes/services.routes.js:716` |
-| GET | `/api/admin/settings` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:199` |
-| PUT | `/api/admin/settings` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:203` |
-| DELETE | `/api/admin/settings/default-audio` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:274` |
-| POST | `/api/admin/settings/default-audio` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:262` |
+| GET | `/api/admin/settings` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:218` |
+| PUT | `/api/admin/settings` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:222` |
+| DELETE | `/api/admin/settings/default-audio` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:293` |
+| POST | `/api/admin/settings/default-audio` | `requireSuperAdmin` | `server/src/routes/settings.routes.js:281` |
 | GET | `/api/admin/stats` | `requireAdmin` | `server/src/routes/admin.routes.js:56` |
 | GET | `/api/admin/stories` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:188` |
 | POST | `/api/admin/stories` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:196` |
-| DELETE | `/api/admin/stories/:id` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:262` |
-| PATCH | `/api/admin/stories/:id` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:230` |
-| GET | `/api/admin/stories/:id/metrics` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:267` |
+| DELETE | `/api/admin/stories/:id` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:276` |
+| PATCH | `/api/admin/stories/:id` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:244` |
+| GET | `/api/admin/stories/:id/metrics` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:281` |
+| PUT | `/api/admin/stories/order` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:231` |
 | POST | `/api/admin/stories/studio` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:177` |
 | POST | `/api/admin/stories/studio/preview` | `requireSuperAdmin` | `server/src/routes/stories.routes.js:173` |
 | GET | `/api/admin/towns` | `requireSuperAdmin` | `server/src/routes/towns.routes.js:43` |
@@ -265,7 +266,7 @@
 | GET | `/api/events/calendar` | — | `server/src/routes/events.routes.js:277` |
 | GET | `/api/events/featured` | `optionalAuthenticate` | `server/src/routes/events.routes.js:249` |
 | GET | `/api/events/trending` | `optionalAuthenticate` | `server/src/routes/events.routes.js:226` |
-| GET | `/api/live` | — | `server/src/routes/settings.routes.js:299` |
+| GET | `/api/live` | — | `server/src/routes/settings.routes.js:318` |
 | POST | `/api/live/episodes/:id/vote` | `authenticate` | `server/src/routes/live.routes.js:93` |
 | GET | `/api/live/hub` | `optionalAuthenticate` | `server/src/routes/live.routes.js:77` |
 | GET | `/api/map/events` | `optionalAuthenticate` | `server/src/routes/events.routes.js:141` |
@@ -324,7 +325,7 @@
 | POST | `/api/services/providers/:id/view` | `optionalAuthenticate` | `server/src/routes/services.routes.js:251` |
 | GET | `/api/services/providers/:id/whatsapp` | — | `server/src/routes/services.routes.js:297` |
 | PUT | `/api/services/reviews/:rid/reply` | `authenticate` | `server/src/routes/services.routes.js:382` |
-| GET | `/api/settings/public` | — | `server/src/routes/settings.routes.js:287` |
+| GET | `/api/settings/public` | — | `server/src/routes/settings.routes.js:306` |
 | GET | `/api/stats/ticker` | `optionalAuthenticate` | `server/src/routes/stats.routes.js:64` |
 | GET | `/api/stories` | `optionalAuthenticate` | `server/src/routes/stories.routes.js:48` |
 | POST | `/api/stories/:id/click` | `optionalAuthenticate` | `server/src/routes/stories.routes.js:87` |
@@ -446,7 +447,7 @@
 | `new_congratulation_${eventId}` | `server/src/routes/events.routes.js:1240` |
 | `new_congratulation_${eventId}` | `server/src/routes/events.routes.js:1300` |
 | `live_poll_${episodeId}` | `server/src/routes/live.routes.js:100` |
-| `live_status` | `server/src/routes/settings.routes.js:227` |
+| `live_status` | `server/src/routes/settings.routes.js:246` |
 
 ## ٦. الأوامر والبوابات
 

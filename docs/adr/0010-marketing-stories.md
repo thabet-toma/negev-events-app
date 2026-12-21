@@ -94,3 +94,16 @@
 كتابة (في الإنشاء والتعديل معاً)، والعميل الذي لا يرسل `X-App-Version` (سبق #20) لا يتلقّى
 إلا `bar` — في `GET /api/stories` وبطاقة الدخول معاً، ترشيحاً في الاستعلام نفسه كما في
 أنواع المناسبات (#20 خطوة 4). والمستوديو يمرّر الموضع من نموذج الستوري، والحقل في اللوحة.
+
+## تعديل مؤرَّخ 2026-12 — ترتيب العرض: عشوائي افتراضياً مع تجاوز يدوي
+
+كان `GET /api/stories` يرتّب الصفوف بـ`ORDER BY is_live DESC, id ASC`، فيبدأ بار الإعلانات
+دائماً بأقدم إعلان نزل على المنصة. أُضيف عمود `stories.position` (خطوة
+`add-stories-position-2026-12` في `dataMigrations.js`) وإعداد السوبر أدمن
+`stories_order_mode` (`random` افتراضياً / `manual`) ومسار `PUT /api/admin/stories/order`:
+
+- في وضع `random` يخلط الخادم الصفوف النشطة بـFisher-Yates في كل طلب (بلا `ORDER BY RAND()`).
+- في وضع `manual` يلتزم الخادم بـ`ORDER BY position ASC, id DESC` كما رتّبه السوبر أدمن بأزرار
+  `▲`/`▼` في تبويب `#tabStories`.
+- العميلان (`web/app.js` و`mobile/lib/screens/events_screen.dart`) يحفظان ترتيب الخادم
+  عبر `carousel` و`bar` معاً في البطاقة الإعلانية الكبيرة بدل تقديم كل `carousel` قبل `bar`.

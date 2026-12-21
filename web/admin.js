@@ -10,6 +10,7 @@ let occasionTypeMessagesTypeId = null;
 let occasionTypeMessagesCache = [];
 let editingOccasionTypeMessageId = null;
 let adminStoriesCache = [];
+let adminStoriesOrderMode = 'random';
 let storyStudioPreviewReady = false;
 let adminAlbumsEventId = null;
 let adminAlbumListCache = [];
@@ -2921,6 +2922,7 @@ function switchAdminTab(tabId) {
   } else if (tabId === 'tabAdminAlbums') {
     initAdminAlbumsTab();
   } else if (tabId === 'tabStories') {
+    loadStoriesOrderMode();
     loadAdminStories();
     loadEntryPromoStorySetting();
   } else if (tabId === 'tabSettings') {
@@ -4265,6 +4267,93 @@ async function loadAdminStories() {
   }
 }
 
+function updateStoriesOrderNotice(errorMessage = null) {
+  const el = document.getElementById('storiesOrderNotice');
+  if (!el) return;
+  if (errorMessage) {
+    el.textContent = errorMessage;
+    el.style.color = 'var(--danger)';
+    return;
+  }
+  el.style.color = '';
+  el.textContent = adminStoriesOrderMode === 'manual'
+    ? 'الوضع الحالي مخصّص — استخدم أزرار ▲ و▼ لتحديد الترتيب المطلوب.'
+    : 'الوضع الحالي عشوائي — اختر «ترتيب مخصّص» لتفعيل أزرار الترتيب ▲ ▼ أدناه.';
+}
+
+async function loadStoriesOrderMode() {
+  const select = document.getElementById('storiesOrderModeSelect');
+  if (!select) return;
+  updateStoriesOrderNotice();
+  try {
+    const res = await adminFetch('/api/admin/settings');
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'تعذّر تحميل وضع الترتيب');
+    const mode = data.settings && data.settings.stories_order_mode === 'manual' ? 'manual' : 'random';
+    adminStoriesOrderMode = mode;
+    select.value = mode;
+    updateStoriesOrderNotice();
+    renderAdminStories();
+  } catch (err) {
+    updateStoriesOrderNotice(arabicErrorMessage(err, 'تعذّر تحميل وضع الترتيب — بقي عشوائياً'));
+  }
+}
+
+async function saveStoriesOrderMode() {
+  const select = document.getElementById('storiesOrderModeSelect');
+  if (!select) return;
+  const button = document.getElementById('storiesOrderModeSaveBtn');
+  if (button) button.disabled = true;
+  try {
+    const res = await adminFetch('/api/admin/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stories_order_mode: select.value })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'فشل حفظ وضع الترتيب');
+    adminStoriesOrderMode = data.settings && data.settings.stories_order_mode === 'manual'
+      ? 'manual'
+      : (select.value === 'manual' ? 'manual' : 'random');
+    select.value = adminStoriesOrderMode;
+    updateStoriesOrderNotice();
+    renderAdminStories();
+    showAdminNotice('تم حفظ وضع ترتيب الإعلانات');
+  } catch (err) {
+    showAdminNotice(arabicErrorMessage(err, 'تعذّر الاتصال بالخادم'), 'خطأ');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function moveAdminStory(storyId, delta) {
+  if (adminStoriesOrderMode !== 'manual') return;
+  const ids = adminStoriesCache.map(item => Number(item.id));
+  const from = ids.indexOf(Number(storyId));
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  try {
+    const res = await adminFetch('/api/admin/stories/order', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ story_ids: ids })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'تعذّر حفظ الترتيب');
+    if (Array.isArray(data.stories)) {
+      adminStoriesCache = data.stories;
+    } else {
+      const byId = new Map(adminStoriesCache.map(item => [Number(item.id), item]));
+      adminStoriesCache = ids.map(id => byId.get(id)).filter(Boolean);
+    }
+    renderAdminStories();
+    await loadEntryPromoStorySetting();
+  } catch (err) {
+    showAdminNotice(arabicErrorMessage(err, 'تعذّر الاتصال بالخادم'), 'خطأ');
+  }
+}
+
 function renderAdminStories() {
   const list = document.getElementById('adminStoriesList');
   if (!list) return;
@@ -4277,7 +4366,8 @@ function renderAdminStories() {
     return;
   }
 
-  list.innerHTML = adminStoriesCache.map(story => {
+  const manualMode = adminStoriesOrderMode === 'manual';
+  list.innerHTML = adminStoriesCache.map((story, index) => {
     const expires = story.expires_at ? new Date(story.expires_at).getTime() : null;
     const active = expires === null || expires > Date.now();
     const platform = STORY_PLATFORM_LABELS[story.link_platform] || 'فيديو';
@@ -4288,7 +4378,7 @@ function renderAdminStories() {
         <img src="${escapeHtml(image)}" alt="" loading="lazy">
         <div class="admin-story-body">
           <div class="admin-story-head">
-            <h3>${escapeHtml(story.title || 'قصة')}</h3>
+            <h3>${manualMode ? `<span class="story-rank-badge">#${index + 1}</span> ` : ''}${escapeHtml(story.title || 'قصة')}</h3>
             <span class="story-status-badge ${active ? 'active' : 'expired'}">${active ? 'نشِطة' : 'منتهية'}</span>
           </div>
           <p class="admin-story-meta">
@@ -4300,6 +4390,8 @@ function renderAdminStories() {
           </p>
           ${story.target_url ? `<a class="admin-story-link" href="${escapeHtml(story.target_url)}" target="_blank" rel="noopener">${escapeHtml(story.target_url)}</a>` : ''}
           <div class="admin-story-actions">
+            <button type="button" class="admin-btn-ghost story-move-up" title="تحريك لأعلى" ${index === 0 || !manualMode ? 'disabled' : ''} onclick="moveAdminStory(${Number(story.id)}, -1)">▲</button>
+            <button type="button" class="admin-btn-ghost story-move-down" title="تحريك لأسفل" ${index === adminStoriesCache.length - 1 || !manualMode ? 'disabled' : ''} onclick="moveAdminStory(${Number(story.id)}, 1)">▼</button>
             <button type="button" class="admin-btn-ghost" onclick="showStoryMetrics(${Number(story.id)})"><i class="fa-solid fa-chart-simple"></i> قياس</button>
             <a class="admin-btn-ghost" href="${escapeHtml(download)}" target="_blank" rel="noopener" download><i class="fa-solid fa-download"></i> تنزيل الصورة</a>
             <button type="button" class="admin-btn-ghost" onclick="copyStoryText(${Number(story.id)})"><i class="fa-solid fa-copy"></i> نسخ النص</button>
